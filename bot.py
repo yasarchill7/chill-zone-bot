@@ -1057,6 +1057,10 @@ print("[youtube] yt-dlp " + YTDLP_VERSION + " | JS runtime: " + RUNTIME_STATUS +
 # Two switches (set by fftest.py results). Both False = the old, proven behaviour.
 USE_FAST_CLIENT = False      # True = look songs up with YouTube's "android_vr" client
 SEND_STREAM_HEADERS = False  # True = FFmpeg sends yt-dlp's headers (User-Agent ...)
+if YDL_OPTIONS.get("cookiefile"):
+    # On the server (cookies in use) YouTube refuses the audio link (403) unless FFmpeg sends the
+    # same User-Agent / headers that yt-dlp used to find it.
+    SEND_STREAM_HEADERS = True
 
 FAST_CLIENT_ARGS = {"youtube": {"player_client": ["android_vr"]}}
 if USE_FAST_CLIENT:
