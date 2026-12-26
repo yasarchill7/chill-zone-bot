@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.env
+.cache
+*.token
+errors.log
+*.ipynb
+.ipynb_checkpoints/
+ffmpeg-*/
+packages_old_310/
+# data stays private: never commit it
+*.json
+*.db
+*.log
+welcome_media/
+data_backups/
+security_backups/

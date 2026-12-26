@@ -1,0 +1,15 @@
+# never upload secrets or Windows-only stuff
+.env
+.cache
+*.token
+token*.txt
+errors.log
+__pycache__/
+.ipynb_checkpoints/
+*.ipynb
+packages_old_310/
+ffmpeg-8.1.2-essentials_build/
+deploy/
+*_before*.py
+*_backup*.py
+bot_backup*.py

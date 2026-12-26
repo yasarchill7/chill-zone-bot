@@ -1,0 +1,60 @@
+"""Start CHILL ZONE BOT on a server (Railway / any Linux host) without Jupyter.
+
+Code lives next to this file. Settings and data live in DATA_DIR (a Railway Volume, e.g. /data),
+so they survive every redeploy. The first time, your current data files (json, db, media)
+are copied into DATA_DIR. After that the files in DATA_DIR are used and never overwritten.
+The token comes ONLY from the DISCORD_BOT_TOKEN variable (Railway -> Variables), never from a file.
+"""
+import asyncio
+import logging
+import os
+import runpy
+import shutil
+import sys
+
+APP = os.path.dirname(os.path.abspath(__file__))
+DATA = os.environ.get("DATA_DIR") or APP
+SKIP = {".py", ".ipynb", ".md", ".txt.bak"}
+SKIP_NAMES = {"run.py", "Dockerfile", "requirements.txt", ".railwayignore", ".dockerignore", "railway.json",
+              ".env", ".cache", "errors.log"}
+SKIP_DIRS = {"__pycache__", ".ipynb_checkpoints", "packages_old_310", "ffmpeg-8.1.2-essentials_build", ".git"}
+
+
+def seed_data():
+    """Copy data files from the code folder into DATA_DIR, only the ones that aren't there yet."""
+    if os.path.abspath(DATA) == APP:
+        return
+    os.makedirs(DATA, exist_ok=True)
+    copied = 0
+    for root, dirs, files in os.walk(APP):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        rel = os.path.relpath(root, APP)
+        for name in files:
+            if name in SKIP_NAMES or os.path.splitext(name)[1] in SKIP:
+                continue
+            dst = os.path.join(DATA, rel, name)
+            if not os.path.exists(dst):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(os.path.join(root, name), dst)
+                copied += 1
+    print(f"[run] data folder: {DATA}  ·  {copied} new file(s) copied in")
+
+
+async def main():
+    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if not token:
+        sys.exit("DISCORD_BOT_TOKEN is not set. Add it in Railway -> your service -> Variables.")
+    ns = runpy.run_path(os.path.join(APP, "bot.py"), run_name="chill_zone_bot")
+    bot = ns["bot"]
+    print("[run] local global commands:", len(bot.tree.get_commands()))
+    async with bot:
+        await bot.start(token)
+
+
+if __name__ == "__main__":
+    seed_data()
+    sys.path.insert(0, APP)
+    os.chdir(DATA)
+    import discord
+    discord.utils.setup_logging(level=logging.INFO, root=False)
+    asyncio.run(main())
