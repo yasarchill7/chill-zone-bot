@@ -10,9 +10,16 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from io import BytesIO
 
 FFMPEG_PATH = r"D:\chill_zone_bot\ffmpeg-8.1.2-essentials_build\bin\ffmpeg.exe"
-if not os.path.exists(FFMPEG_PATH):                 # Linux host (Railway): ffmpeg from the system
+if not os.path.exists(FFMPEG_PATH):                 # Linux host: ffmpeg from the system, else from pip
     import shutil as _shutil
-    FFMPEG_PATH = _shutil.which("ffmpeg") or "ffmpeg"
+    FFMPEG_PATH = _shutil.which("ffmpeg")
+    if not FFMPEG_PATH:
+        try:
+            import imageio_ffmpeg                      # panel hosts (bot-hosting.net): pip install imageio-ffmpeg
+            FFMPEG_PATH = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            FFMPEG_PATH = "ffmpeg"
+print(f"[ffmpeg] using {FFMPEG_PATH}")
 
 intents = discord.Intents.default()
 intents.members = True
@@ -1040,6 +1047,19 @@ from yt_dlp.version import __version__ as YTDLP_VERSION
 JS_RUNTIME = next((n for n in ("deno", "node") if shutil.which(n)), None)
 if JS_RUNTIME == "node":
     YDL_OPTIONS["js_runtimes"] = {"node": {}}     # yt-dlp only auto-uses Deno
+if JS_RUNTIME is None:                            # panel hosts: Deno installed by pip ("deno" package)
+    import glob as _glob, sys as _sys2
+    _cands = [os.path.join(os.path.dirname(_sys2.executable), "deno"),
+              os.path.expanduser("~/.local/bin/deno")] + _glob.glob(os.path.join(_sys2.prefix, "lib", "python*",
+                                                                                  "site-packages", "deno", "bin", "deno*"))
+    _deno = next((c for c in _cands if os.path.isfile(c)), None)
+    if _deno:
+        try:
+            os.chmod(_deno, 0o755)
+        except OSError:
+            pass
+        YDL_OPTIONS["js_runtimes"] = {"deno": {"path": _deno}}
+        JS_RUNTIME = "deno (pip)"
 
 try:
     import yt_dlp_ejs  # noqa: F401

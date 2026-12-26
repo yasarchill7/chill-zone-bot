@@ -40,10 +40,25 @@ def seed_data():
     print(f"[run] data folder: {DATA}  ·  {copied} new file(s) copied in")
 
 
+def load_env_file():
+    """Panel hosts without a Variables page: read DISCORD_BOT_TOKEN (and others) from a private .env file
+    next to run.py. Never commit that file."""
+    path = os.path.join(APP, ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
 async def main():
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
     if not token:
-        sys.exit("DISCORD_BOT_TOKEN is not set. Add it in Railway -> your service -> Variables.")
+        sys.exit("DISCORD_BOT_TOKEN is not set: add it in your host's Variables, or put DISCORD_BOT_TOKEN=... "
+                 "in a .env file next to run.py.")
     ns = runpy.run_path(os.path.join(APP, "bot.py"), run_name="chill_zone_bot")
     bot = ns["bot"]
     print("[run] local global commands:", len(bot.tree.get_commands()))
@@ -65,6 +80,7 @@ def write_cookies():
 
 
 if __name__ == "__main__":
+    load_env_file()
     seed_data()
     write_cookies()
     sys.path.insert(0, APP)

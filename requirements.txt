@@ -5,3 +5,5 @@ yt-dlp[default]
 requests
 beautifulsoup4
 Pillow
+imageio-ffmpeg
+deno
