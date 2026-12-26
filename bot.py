@@ -1916,7 +1916,7 @@ async def start_next(ctx):
             if old and old.poll() is None:
                 old.kill()
             proc = subprocess.Popen(
-                [_sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist",
+                [_sys.executable, "-m", "yt_dlp", "--newline", "--no-playlist", "--progress-delta", "5",
                  "-f", YDL_OPTIONS["format"], "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-",
                  track.get("url") or audio_url],
                 stdout=subprocess.PIPE, stderr=None)
@@ -1931,8 +1931,10 @@ async def start_next(ctx):
             if error:
                 print(f"Playback error: {error}")
             pipe = ytdlp_pipes.pop(guild_id, None)
-            if pipe and pipe.poll() is None:
-                pipe.kill()
+            if pipe is not None:
+                print(f"[pipe] yt-dlp exit code: {pipe.poll()}")
+                if pipe.poll() is None:
+                    pipe.kill()
 
             future = asyncio.run_coroutine_threadsafe(
                 after_track(ctx), bot.loop
