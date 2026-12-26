@@ -1256,6 +1256,11 @@ import guardian
 
 guardian.setup_guardian(bot)
 
+_sys.modules.pop("voicetest", None)
+import voicetest
+
+voicetest.setup_voicetest(bot, FFMPEG_PATH)
+
 def in_home_guild(obj):
     """True only for events from YOUR server (GUILD_ID). Keeps other servers'
     activity out of your audit/welcome channels."""
