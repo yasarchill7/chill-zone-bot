@@ -321,7 +321,11 @@ async def on_audit(entry):
     A = discord.AuditLogAction
     uid = entry.user_id or getattr(entry.user, "id", None)
     actor = member_of(guild, uid)
-    act, tid = entry.action, getattr(entry.target, "id", None)
+    try:
+        target = entry.target
+    except (TypeError, ValueError, AttributeError):          # some audit entries have no usable target
+        target = None
+    act, tid = entry.action, getattr(target, "id", None)
     before, after = entry.changes.before, entry.changes.after
     c = gc(guild.id)
     me = guild.me
