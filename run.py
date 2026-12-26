@@ -98,7 +98,7 @@ if __name__ == "__main__":
         print(f"[voice] opus library loaded at start: {loaded}")
     except Exception as exc:
         print(f"[voice] opus FAILED to load: {type(exc).__name__}: {exc}")
-    if os.environ.get("VOICE_DEBUG", "1") == "1":       # detailed voice logs while we fix the server
+    if os.environ.get("VOICE_DEBUG", "0") == "1":       # set VOICE_DEBUG=1 on the host for detailed voice logs
         for name in ("discord.voice_state", "discord.voice_client", "discord.player", "discord.gateway"):
             logging.getLogger(name).setLevel(logging.DEBUG)
     try:

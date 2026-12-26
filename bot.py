@@ -1941,7 +1941,7 @@ async def start_next(ctx):
             if old and old.poll() is None:
                 old.kill()
             proc = subprocess.Popen(
-                [_sys.executable, "-m", "yt_dlp", "--newline", "--no-playlist", "--progress-delta", "5",
+                [_sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist",
                  "-f", YDL_OPTIONS["format"], "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-",
                  track.get("url") or audio_url],
                 stdout=subprocess.PIPE, stderr=None)
