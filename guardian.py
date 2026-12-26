@@ -586,10 +586,49 @@ async def on_message(message):
             return
 
 
+RESTORE_OK = re.compile(r"^(?:[\w.-]+\.(?:json|db)|(?:welcome_media|birthday_media|festival_media)/[\w.-]+)$")
+
+
+async def restore_data(message):
+    """Creator only: DM 'restoredata' with a .zip of the bot's data files (json, db, media) from the PC.
+    The files are written into the data folder (the Railway volume) and the bot restarts to load them."""
+    import zipfile
+    att = next((a for a in message.attachments if a.filename.lower().endswith(".zip")), None)
+    if att is None or att.size > 25_000_000:
+        return await message.channel.send(embed=ui.error_card("Attach a .zip of the data files (under 25 MB)."))
+    raw = await att.read()
+    done, skipped = [], []
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            for info in z.infolist():
+                name = info.filename.replace("\\", "/").lstrip("/")
+                if info.is_dir():
+                    continue
+                if not RESTORE_OK.match(name) or ".." in name or info.file_size > 20_000_000:
+                    skipped.append(name)
+                    continue
+                os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
+                with z.open(info) as src, open(name + ".tmp", "wb") as dst:
+                    dst.write(src.read())
+                os.replace(name + ".tmp", name)
+                done.append(name)
+    except zipfile.BadZipFile:
+        return await message.channel.send(embed=ui.error_card("That isn't a valid .zip file."))
+    await message.channel.send(embed=card("cz_ok", "✅", "Data Restored", [
+        f"**{len(done)}** files: " + ", ".join(f"`{n}`" for n in done[:25]) + (" …" if len(done) > 25 else ""),
+        f"-# Skipped: {', '.join(skipped[:10])}" if skipped else "",
+        "-# Restarting in 3 seconds to load them…"], ui.GREEN))
+    print(f"[guardian] data restored from DM by {message.author}: {len(done)} files, restarting")
+    await asyncio.sleep(3)
+    os._exit(1)                                   # the host restarts the bot with the restored files
+
+
 async def on_dm(message):
     """Owner DMs the bot 'panic' or 'calm' -> Panic Mode in every server they own."""
     if message.guild is not None or message.author.bot:
         return
+    if message.content.strip().lower().startswith("restoredata") and is_creator(message.author):
+        return await restore_data(message)
     word = message.content.strip().lower()
     if word not in ("panic", "calm"):
         return
