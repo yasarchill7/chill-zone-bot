@@ -1057,6 +1057,8 @@ print("[youtube] yt-dlp " + YTDLP_VERSION + " | JS runtime: " + RUNTIME_STATUS +
 # Two switches (set by fftest.py results). Both False = the old, proven behaviour.
 USE_FAST_CLIENT = False      # True = look songs up with YouTube's "android_vr" client
 SEND_STREAM_HEADERS = False  # True = FFmpeg sends yt-dlp's headers (User-Agent ...)
+ytdlp_pipes = {}             # guild_id -> yt-dlp process feeding FFmpeg (server only)
+PIPE_VIA_YTDLP = bool(YDL_OPTIONS.get("cookiefile"))
 if YDL_OPTIONS.get("cookiefile"):
     # On the server (cookies in use) YouTube refuses the audio link (403) unless FFmpeg sends the
     # same User-Agent / headers that yt-dlp used to find it.
@@ -1906,18 +1908,31 @@ async def start_next(ctx):
         chain = AUDIO_FILTERS.get(audio_filters.get(guild_id, "off"), (None, None))[1]
         if chain:
             opts["options"] = opts["options"] + f' -af "{chain}"'
-        source = discord.PCMVolumeTransformer(
-            discord.FFmpegPCMAudio(
-                audio_url,
-                executable=FFMPEG_PATH,
-                **opts,
-            ),
-            volume=volumes.get(guild_id, 0.5),
-        )
+        if PIPE_VIA_YTDLP and not track.get("radio"):
+            # Server: YouTube refuses FFmpeg's direct request (403), so yt-dlp downloads the audio
+            # (with the cookies) and pipes it into FFmpeg.
+            import subprocess
+            old = ytdlp_pipes.pop(guild_id, None)
+            if old and old.poll() is None:
+                old.kill()
+            proc = subprocess.Popen(
+                [_sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist",
+                 "-f", YDL_OPTIONS["format"], "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-",
+                 track.get("url") or audio_url],
+                stdout=subprocess.PIPE, stderr=None)
+            ytdlp_pipes[guild_id] = proc
+            pipe_opts = {"before_options": f"-ss {seek}" if seek > 0 else "", "options": opts["options"]}
+            raw = discord.FFmpegPCMAudio(proc.stdout, pipe=True, executable=FFMPEG_PATH, **pipe_opts)
+        else:
+            raw = discord.FFmpegPCMAudio(audio_url, executable=FFMPEG_PATH, **opts)
+        source = discord.PCMVolumeTransformer(raw, volume=volumes.get(guild_id, 0.5))
 
         def after_play(error):
             if error:
                 print(f"Playback error: {error}")
+            pipe = ytdlp_pipes.pop(guild_id, None)
+            if pipe and pipe.poll() is None:
+                pipe.kill()
 
             future = asyncio.run_coroutine_threadsafe(
                 after_track(ctx), bot.loop
