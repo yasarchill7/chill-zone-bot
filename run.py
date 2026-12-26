@@ -87,4 +87,15 @@ if __name__ == "__main__":
     os.chdir(DATA)
     import discord
     discord.utils.setup_logging(level=logging.INFO, root=False)
+    try:                                           # voice check: Discord needs DAVE end-to-end encryption
+        import davey
+        print(f"[voice] discord.py {discord.__version__} · davey {getattr(davey, '__version__', '?')} · "
+              f"opus loaded: {discord.opus.is_loaded()}")
+    except Exception as exc:
+        print(f"[voice] davey NOT available: {type(exc).__name__}: {exc}")
+    try:
+        import nacl
+        print(f"[voice] PyNaCl {nacl.__version__}")
+    except Exception as exc:
+        print(f"[voice] PyNaCl NOT available: {exc}")
     asyncio.run(main())
