@@ -51,8 +51,22 @@ async def main():
         await bot.start(token)
 
 
+def write_cookies():
+    """YouTube blocks cloud servers ('Sign in to confirm you're not a bot'). Cookies of a SPARE Google account,
+    pasted into the YOUTUBE_COOKIES variable on Railway, are written to youtube_cookies.txt for yt-dlp."""
+    text = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if not text:
+        return
+    if not text.startswith("#"):
+        text = "# Netscape HTTP Cookie File\n" + text
+    with open(os.path.join(DATA, "youtube_cookies.txt"), "w", encoding="utf-8") as f:
+        f.write(text.replace("\r\n", "\n") + "\n")
+    print("[run] YouTube cookies loaded from YOUTUBE_COOKIES")
+
+
 if __name__ == "__main__":
     seed_data()
+    write_cookies()
     sys.path.insert(0, APP)
     os.chdir(DATA)
     import discord
