@@ -94,6 +94,14 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"[voice] davey NOT available: {type(exc).__name__}: {exc}")
     try:
+        loaded = discord.opus._load_default()
+        print(f"[voice] opus library loaded at start: {loaded}")
+    except Exception as exc:
+        print(f"[voice] opus FAILED to load: {type(exc).__name__}: {exc}")
+    if os.environ.get("VOICE_DEBUG", "1") == "1":       # detailed voice logs while we fix the server
+        for name in ("discord.voice_state", "discord.voice_client", "discord.player", "discord.gateway"):
+            logging.getLogger(name).setLevel(logging.DEBUG)
+    try:
         import nacl
         print(f"[voice] PyNaCl {nacl.__version__}")
     except Exception as exc:
