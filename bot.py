@@ -726,7 +726,7 @@ async def _resolve_stream(track):
     def fetch():
         info = ydl_extract(query, {**YDL_OPTIONS, "noplaylist": True})
         if not _usable(info):
-            info = soundcloud_lookup(track.get("title") if str(query).startswith("http") else query) or info
+            info = soundcloud_lookup(track.get("title") or query) or info
         if info and "entries" in info:
             info = next((e for e in info["entries"] if e), None)
         if not info or not info.get("url"):
@@ -1123,10 +1123,24 @@ def _usable(info):
     return bool(info.get("url"))
 
 
+def youtube_title(url):
+    """Song title of a YouTube link without signing in (oEmbed), for the backup search."""
+    try:
+        r = requests.get("https://www.youtube.com/oembed",
+                         params={"url": url, "format": "json"}, timeout=6)
+        if r.ok:
+            return r.json().get("title")
+    except Exception as exc:
+        print(f"[fallback] title lookup error: {type(exc).__name__}")
+    return None
+
+
 def soundcloud_lookup(text):
     """Backup source: when YouTube blocks the server ("confirm you're not a bot"),
     search the same song on SoundCloud instead of giving up."""
-    text = (text or "").strip()
+    text = re.sub(r"^ytsearch\d*:", "", (text or "").strip())
+    if text.startswith("http") and youtube_id(text):
+        text = youtube_title(text) or ""
     if not text or text.startswith("http"):
         return None
     print(f"[fallback] YouTube failed, trying SoundCloud: {text[:60]}")
