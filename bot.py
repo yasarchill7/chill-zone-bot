@@ -1303,6 +1303,9 @@ _sys.modules.pop("voicetest", None)
 import voicetest
 
 voicetest.setup_voicetest(bot, FFMPEG_PATH)
+_sys.modules.pop("cookiecare", None)
+import cookiecare
+cookiecare.setup(bot, YDL_OPTIONS, yt_dlp)
 
 def in_home_guild(obj):
     """True only for events from YOUR server (GUILD_ID). Keeps other servers'

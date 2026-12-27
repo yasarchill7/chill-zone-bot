@@ -1,0 +1,201 @@
+"""Keeps YouTube working on the server with as little hassle as possible.
+
+* When YouTube starts refusing the server ("Sign in to confirm you're not a bot"), the bot DMs the
+  creator once (at most every 12 hours) with what to do.
+* The creator can DM the bot a cookies .txt file: it is checked, saved, and used straight away
+  (no Railway dashboard, no restart). The cookie values are never printed or echoed back.
+* The creator can DM `botstatus` for a quick health report (YouTube, cookies, voice, uptime).
+"""
+import asyncio
+import hashlib
+import os
+import time
+
+import discord
+
+CREATOR_ID = 796999898120585227
+COOKIE_FILE = "youtube_cookies.txt"          # inside the data folder (run.py chdirs there)
+MARKER = ".cookies_from_dm"                   # tells run.py not to overwrite DM'd cookies on restart
+ALERT_EVERY = 12 * 3600
+BOT_CHECK = "confirm you"                     # "Sign in to confirm you're not a bot"
+
+state = {"blocked_at": 0.0, "ok_at": 0.0, "alerted_at": 0.0, "started": time.time()}
+_bot = None
+_ydl_options = None
+_yt_dlp = None
+
+
+class YdlLogger:
+    """yt-dlp logger: prints like before, and notices when YouTube blocks the server."""
+
+    def debug(self, msg):
+        if msg.startswith("[debug] "):
+            return
+
+    def info(self, msg):
+        pass
+
+    def warning(self, msg):
+        pass
+
+    def error(self, msg):
+        if BOT_CHECK in msg:
+            print("ERROR: [youtube] blocked: sign-in / bot check (cookies need refreshing)")
+            youtube_blocked()
+        else:
+            print(msg)
+
+
+def youtube_blocked():
+    state["blocked_at"] = time.time()
+    if time.time() - state["alerted_at"] < ALERT_EVERY or _bot is None:
+        return
+    state["alerted_at"] = time.time()
+    try:
+        asyncio.run_coroutine_threadsafe(_alert_creator(), _bot.loop)
+    except Exception:
+        pass
+
+
+def youtube_ok():
+    state["ok_at"] = time.time()
+
+
+async def _alert_creator():
+    try:
+        user = _bot.get_user(CREATOR_ID) or await _bot.fetch_user(CREATOR_ID)
+        e = discord.Embed(
+            title="⚠️ YouTube is blocking the bot",
+            color=0xF5A524,
+            description=(
+                "YouTube stopped accepting the server's cookies, so songs come from the SoundCloud "
+                "backup (it can play remixes or other versions).\n\n"
+                "**Fix (2 minutes, spare Google account):**\n"
+                "1. Edge → **InPrivate** window (Ctrl+Shift+N) → sign in on YouTube\n"
+                "2. Open `youtube.com/robots.txt` → export cookies with the extension\n"
+                "3. Close the InPrivate window **without signing out**\n"
+                "4. **Send me the cookies .txt file here** in this DM. I'll use it right away.\n\n"
+                "-# DM `botstatus` any time to check. Never paste cookies in a server channel."),
+        )
+        await user.send(embed=e)
+        print("[cookies] alert sent to the creator")
+    except Exception as exc:
+        print(f"[cookies] could not DM the creator: {type(exc).__name__}")
+
+
+def _looks_like_cookies(text):
+    lines = [l for l in text.splitlines() if l.strip() and not l.startswith("#")]
+    good = [l for l in lines if l.count("\t") >= 6]
+    has_yt = any(".youtube.com" in l for l in good)
+    has_login = any(("\tSID\t" in l or "__Secure-3PSID" in l or "LOGIN_INFO" in l) for l in good)
+    return bool(good) and has_yt, has_login
+
+
+async def _test_youtube():
+    """One quick lookup with the current cookies. Returns True / False."""
+    def run():
+        opts = {k: v for k, v in _ydl_options.items() if k != "logger"}
+        opts.update({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist",
+                     "playlistend": 1, "logger": _SilentLogger()})
+        with _yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info("https://www.youtube.com/watch?v=jNQXAC9IVRw", download=False)
+        return bool(info and (info.get("url") or info.get("formats")))
+    try:
+        ok = await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, run), 40)
+    except Exception:
+        ok = False
+    (youtube_ok if ok else lambda: state.__setitem__("blocked_at", time.time()))()
+    return ok
+
+
+class _SilentLogger:
+    def debug(self, m): pass
+    def info(self, m): pass
+    def warning(self, m): pass
+    def error(self, m): pass
+
+
+async def _save_cookies(message):
+    att = next((a for a in message.attachments if a.filename.lower().endswith(".txt")), None)
+    if att is None or att.size > 1_000_000:
+        return await message.channel.send("📎 Send the cookies as a **.txt** file (under 1 MB).")
+    text = (await att.read()).decode("utf-8", "ignore").replace("\r\n", "\n")
+    valid, has_login = _looks_like_cookies(text)
+    if not valid:
+        return await message.channel.send(
+            "❌ That isn't a YouTube cookies file (Netscape format with `.youtube.com` lines). Nothing changed.")
+    if not text.startswith("#"):
+        text = "# Netscape HTTP Cookie File\n" + text
+    old = None
+    if os.path.exists(COOKIE_FILE):
+        with open(COOKIE_FILE, encoding="utf-8", errors="ignore") as f:
+            old = f.read()
+    with open(COOKIE_FILE + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(COOKIE_FILE + ".tmp", COOKIE_FILE)
+    env = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    with open(MARKER, "w") as f:
+        f.write(hashlib.sha256(env.encode()).hexdigest())
+    _ydl_options["cookiefile"] = COOKIE_FILE
+    try:
+        await message.delete()                      # bots can't delete DMs; harmless if it fails
+    except Exception:
+        pass
+    note = await message.channel.send("🔄 Cookies saved. Testing YouTube…")
+    ok = await _test_youtube()
+    if ok:
+        state["alerted_at"] = 0.0
+        await note.edit(content="✅ **YouTube works again** with the new cookies. Songs and links play normally."
+                        + ("" if has_login else "\n-# Note: no sign-in cookie found; it may not last long."))
+        print("[cookies] new cookies from DM: YouTube OK")
+    else:
+        if old is not None:
+            with open(COOKIE_FILE, "w", encoding="utf-8") as f:
+                f.write(old)
+        await note.edit(content="❌ YouTube still blocks these cookies, so I kept the old ones. "
+                        "Export again from a **fresh InPrivate** window, close it without signing out, and resend.")
+        print("[cookies] new cookies from DM rejected by YouTube")
+
+
+def _ago(t):
+    if not t:
+        return "never"
+    s = int(time.time() - t)
+    return f"{s // 3600}h {s % 3600 // 60}m ago" if s >= 3600 else f"{s // 60}m ago"
+
+
+async def _status(message):
+    note = await message.channel.send("🩺 Checking…")
+    ok = await _test_youtube()
+    age = "missing"
+    if os.path.exists(COOKIE_FILE):
+        age = f"{int((time.time() - os.path.getmtime(COOKIE_FILE)) // 86400)} day(s) old"
+    vcs = sum(1 for g in _bot.guilds if g.voice_client)
+    up = int(time.time() - state["started"])
+    await note.edit(content=(
+        f"**🩺 Bot status**\n"
+        f"YouTube: {'✅ working' if ok else '❌ blocked → send me a new cookies .txt'}\n"
+        f"Cookies file: {age}\n"
+        f"Last YouTube block: {_ago(state['blocked_at'])}\n"
+        f"Gateway: {round(_bot.latency * 1000)} ms  ·  Servers: {len(_bot.guilds)}  ·  Playing in {vcs} VC\n"
+        f"Uptime: {up // 3600}h {up % 3600 // 60}m"))
+
+
+async def _on_message(message):
+    if message.guild is not None or message.author.bot or message.author.id != CREATOR_ID:
+        return
+    word = message.content.strip().lower()
+    if word == "botstatus":
+        return await _status(message)
+    if any(a.filename.lower().endswith(".txt") and "cookie" in a.filename.lower() for a in message.attachments) \
+            or (word.startswith("cookies") and message.attachments):
+        return await _save_cookies(message)
+
+
+def setup(bot, ydl_options, yt_dlp_module):
+    global _bot, _ydl_options, _yt_dlp
+    _bot, _ydl_options, _yt_dlp = bot, ydl_options, yt_dlp_module
+    if ydl_options.get("cookiefile"):              # server only; on the PC yt-dlp prints as before
+        ydl_options["logger"] = YdlLogger()
+    bot.add_listener(_on_message, "on_message")
+    print("[cookies] cookie care ready (DM alerts, DM cookies update, botstatus)")

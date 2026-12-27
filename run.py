@@ -72,6 +72,15 @@ def write_cookies():
     text = os.environ.get("YOUTUBE_COOKIES", "").strip()
     if not text:
         return
+    marker = os.path.join(DATA, ".cookies_from_dm")
+    if os.path.exists(marker):
+        # Newer cookies were sent to the bot by DM. Keep them unless the Railway variable changed since.
+        import hashlib
+        with open(marker) as f:
+            if f.read().strip() == hashlib.sha256(text.encode()).hexdigest():
+                print("[run] using the YouTube cookies sent by DM")
+                return
+        os.remove(marker)
     if not text.startswith("#"):
         text = "# Netscape HTTP Cookie File\n" + text
     with open(os.path.join(DATA, "youtube_cookies.txt"), "w", encoding="utf-8") as f:
