@@ -725,6 +725,8 @@ async def _resolve_stream(track):
 
     def fetch():
         info = ydl_extract(query, {**YDL_OPTIONS, "noplaylist": True})
+        if not _usable(info):
+            info = soundcloud_lookup(track.get("title") if str(query).startswith("http") else query) or info
         if info and "entries" in info:
             info = next((e for e in info["entries"] if e), None)
         if not info or not info.get("url"):
@@ -1112,6 +1114,33 @@ def ydl_extract(query, options):
     slow = {k: v for k, v in options.items() if k != "extractor_args"}
     with yt_dlp.YoutubeDL(slow) as ydl:
         return ydl.extract_info(query, download=False)
+
+def _usable(info):
+    if not info:
+        return False
+    if "entries" in info:
+        return any(e for e in (info.get("entries") or []))
+    return bool(info.get("url"))
+
+
+def soundcloud_lookup(text):
+    """Backup source: when YouTube blocks the server ("confirm you're not a bot"),
+    search the same song on SoundCloud instead of giving up."""
+    text = (text or "").strip()
+    if not text or text.startswith("http"):
+        return None
+    print(f"[fallback] YouTube failed, trying SoundCloud: {text[:60]}")
+    opts = {k: v for k, v in YDL_OPTIONS.items() if k not in ("default_search", "cookiefile")}
+    opts["noplaylist"] = True
+    opts["format"] = "bestaudio/best"
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(f"scsearch1:{text}", download=False)
+    except Exception as exc:
+        print(f"[fallback] SoundCloud error: {type(exc).__name__}: {exc}")
+        return None
+    return info if _usable(info) else None
+
 
 # Remember recent single-song lookups so replaying/re-queueing the same song is instant
 SEARCH_CACHE = {}
@@ -1639,6 +1668,8 @@ async def extract_tracks(query):
             options["extract_flat"] = "in_playlist"
 
         info = ydl_extract(query, options)
+        if not _usable(info) and not is_playlist_query(query):
+            info = soundcloud_lookup(query) or info
         if not info:
             return []
 
@@ -1942,7 +1973,8 @@ async def start_next(ctx):
                 old.kill()
             proc = subprocess.Popen(
                 [_sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist",
-                 "-f", YDL_OPTIONS["format"], "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-",
+                 "-f", "bestaudio/best" if "soundcloud.com" in str(track.get("url")) else YDL_OPTIONS["format"],
+                 "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-",
                  track.get("url") or audio_url],
                 stdout=subprocess.PIPE, stderr=None)
             ytdlp_pipes[guild_id] = proc
