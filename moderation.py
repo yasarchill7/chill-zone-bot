@@ -34,6 +34,7 @@ per-server settings. Existing cases from v1 are kept as they are.
 
 import asyncio
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -48,7 +49,7 @@ from typing import Literal, Optional, Union
 import discord
 from discord import app_commands
 
-DB_PATH = Path(__file__).with_name("moderation.db")
+DB_PATH = (Path(os.environ["DATA_DIR"]) / "moderation.db") if os.environ.get("DATA_DIR") else Path(__file__).with_name("moderation.db")
 
 # ---- Defaults (every server can change these with /warnrules and /mod) --------
 DEFAULT_WARN_EXPIRY_DAYS = 30

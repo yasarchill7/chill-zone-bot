@@ -17,7 +17,7 @@ from discord import app_commands
 
 import cz_ui as ui
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.environ.get("DATA_DIR") or os.path.dirname(os.path.abspath(__file__))   # host: the data volume
 CFG_PATH = os.path.join(BASE_DIR, "server_logs.json")
 
 # key -> neon emoji, fallback, name, subtitle, channel name, channel emoji
