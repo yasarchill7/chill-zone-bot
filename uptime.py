@@ -90,43 +90,36 @@ def _fmt_secs(s):
     return f"{s // 3600} h {s % 3600 // 60} min"
 
 
-async def _dm(title, lines, color):
-    try:
-        user = _bot.get_user(CREATOR_ID) or await _bot.fetch_user(CREATOR_ID)
-        e = discord.Embed(title=title, description="\n".join(lines), color=color)
-        e.set_footer(text="CHILL ZONE  •  Uptime alerts")
-        e.timestamp = discord.utils.utcnow()
-        await user.send(embed=e)
-    except Exception as exc:
-        print(f"[uptime] could not DM the creator: {type(exc).__name__}")
-
-
 async def _boot_report():
+    import creator_dm as cdm
     prev = _read()
     now = time.time()
     last_beat = prev.get("last_beat")
     state = prev.get("state")
-    servers = len(_bot.guilds)
-    common = [f"🟢 Online again  ·  **{servers}** servers  ·  ping `{round(_bot.latency * 1000)} ms`"]
+    online = ("cz_on", "🟢", "Status", f"Online again  ·  **{len(_bot.guilds)}** servers  ·  `{round(_bot.latency * 1000)} ms`")
     if not prev:
-        lines = ["First start with uptime alerts on. From now on I'll DM you after every crash or restart."] + common
-        await _dm("✅ Uptime alerts are on", lines, 0x3BA55D)
+        await cdm.send("cz_ok", "✅", "Uptime alerts on", "you'll hear from me after every crash or restart",
+                       [online], None, cdm.NEON_GREEN, "Uptime")
     elif state == "stopped":
         down = now - (prev.get("stopped_at") or now)
-        lines = [f"**Reason:** {prev.get('reason') or 'stopped on purpose'}", f"**Down for:** {_fmt_secs(down)}"] + common
-        await _dm("♻️ Bot restarted", lines, 0x5865F2)
+        await cdm.send("cz_reset", "♻️", "Bot restarted", "a planned restart",
+                       [("cz_info", "ℹ️", "Reason", prev.get("reason") or "stopped on purpose"),
+                        ("cz_timer", "⏱️", "Down for", _fmt_secs(down)), online],
+                       None, cdm.NEON_BLUE, "Uptime")
     else:
         down = now - (last_beat or now)
         err = prev.get("last_error")
         recent = err and prev.get("error_at") and (last_beat is None or prev["error_at"] >= last_beat - 120)
+        rows = [("cz_timer", "⏱️", "Down for", f"about {_fmt_secs(down)}"), online]
         if recent:
-            reason = f"It crashed with this error:\n```{err[-700:]}```"
+            rows.insert(0, ("cz_error", "❌", "Reason", "It crashed with this error:"))
+            rows.insert(1, f"```{err[-700:]}```")
         else:
-            reason = ("It stopped without an error message. Usually the host killed it: out of memory, "
-                      "or a problem on Railway's side.")
-        lines = [f"**Reason:** {reason}", f"**Down for:** about {_fmt_secs(down)}"] + common
-        lines.append("-# If this keeps happening, check Railway → chill-zone-bot → Logs, or tell Claude.")
-        await _dm("💥 Bot crashed and came back", lines, 0xED4245)
+            rows.insert(0, ("cz_error", "❌", "Reason", "Stopped without an error message: usually the host killed it "
+                                                       "(out of memory, or a problem on Railway's side)."))
+        await cdm.send("cz_panic", "💥", "Bot crashed", "and came back on its own", rows,
+                       "-# If this keeps happening, check Railway → chill-zone-bot → Logs, or tell Claude.",
+                       cdm.NEON_RED, "Uptime")
     _write(state="running", started_at=now, last_beat=now, reason=None)
 
 
@@ -158,9 +151,11 @@ async def on_ready():
         gone = time.time() - _state["down_at"]
         _state["down_at"] = None
         if gone >= 120:
-            await _dm("📶 Connection to Discord was lost", [
-                f"Back now after **{_fmt_secs(gone)}**.",
-                "-# Usually a Discord or network hiccup; nothing to do unless it keeps happening."], 0xF5A524)
+            import creator_dm as cdm
+            await cdm.send("cz_gauge", "📶", "Connection lost", "back online now",
+                           [("cz_timer", "⏱️", "Offline for", _fmt_secs(gone))],
+                           "-# Usually a Discord or network hiccup; nothing to do unless it keeps happening.",
+                           cdm.NEON_ORANGE, "Uptime")
 
 
 async def on_disconnect():
@@ -178,6 +173,8 @@ def setup(bot):
         return
     bot._chill_uptime = True
     _bot = bot
+    import creator_dm
+    creator_dm.bind(bot)
     bot.add_listener(on_ready, "on_ready")
     bot.add_listener(on_disconnect, "on_disconnect")
     bot.add_listener(on_resumed, "on_resumed")

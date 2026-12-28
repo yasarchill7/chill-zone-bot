@@ -1332,6 +1332,8 @@ _sys.modules.pop("voicetest", None)
 import voicetest
 
 voicetest.setup_voicetest(bot, FFMPEG_PATH)
+import creator_dm as _creator_dm
+_creator_dm.bind(bot)
 if os.environ.get("DATA_DIR"):                      # on the host only (not when testing on the PC)
     import uptime as _uptime
     _uptime.setup(bot)

@@ -62,25 +62,24 @@ def youtube_ok():
 
 
 async def _alert_creator():
-    try:
-        user = _bot.get_user(CREATOR_ID) or await _bot.fetch_user(CREATOR_ID)
-        e = discord.Embed(
-            title="⚠️ YouTube is blocking the bot",
-            color=0xF5A524,
-            description=(
-                "YouTube stopped accepting the server's cookies, so songs come from the SoundCloud "
-                "backup (it can play remixes or other versions).\n\n"
-                "**Fix (2 minutes, spare Google account):**\n"
-                "1. Edge → **InPrivate** window (Ctrl+Shift+N) → sign in on YouTube\n"
-                "2. Open `youtube.com/robots.txt` → export cookies with the extension\n"
-                "3. Close the InPrivate window **without signing out**\n"
-                "4. **Send me the cookies .txt file here** in this DM. I'll use it right away.\n\n"
-                "-# DM `botstatus` any time to check. Never paste cookies in a server channel."),
-        )
-        await user.send(embed=e)
+    import creator_dm as cdm
+    ok = await cdm.send("cz_warn", "⚠️", "YouTube is blocking me", "songs now come from the SoundCloud backup", [
+        ("cz_info", "ℹ️", "What happened", "YouTube stopped accepting the cookies, so remixes or other versions may play."),
+        "",
+        f"{ui_icon('cz_spark', '✨')}  **Fix in 2 minutes** (spare Google account)",
+        "`1`  Edge → **InPrivate** window (Ctrl+Shift+N) → sign in on YouTube",
+        "`2`  Open `youtube.com/robots.txt` → export cookies with the extension",
+        "`3`  Close the InPrivate window **without signing out**",
+        "`4`  **Send me the cookies .txt file here** in this DM",
+    ], "-# DM `botstatus` any time to check  ·  never paste cookies in a server channel",
+        cdm.NEON_ORANGE, "YouTube")
+    if ok:
         print("[cookies] alert sent to the creator")
-    except Exception as exc:
-        print(f"[cookies] could not DM the creator: {type(exc).__name__}")
+
+
+def ui_icon(name, fallback):
+    import cz_ui
+    return cz_ui.icon(name, fallback)
 
 
 def _looks_like_cookies(text):
@@ -118,12 +117,12 @@ class _SilentLogger:
 async def _save_cookies(message):
     att = next((a for a in message.attachments if a.filename.lower().endswith(".txt")), None)
     if att is None or att.size > 1_000_000:
-        return await message.channel.send("📎 Send the cookies as a **.txt** file (under 1 MB).")
+        return await message.channel.send(embed=_err("Send the cookies as a **.txt** file (under 1 MB)."))
     text = (await att.read()).decode("utf-8", "ignore").replace("\r\n", "\n")
     valid, has_login = _looks_like_cookies(text)
     if not valid:
-        return await message.channel.send(
-            "❌ That isn't a YouTube cookies file (Netscape format with `.youtube.com` lines). Nothing changed.")
+        return await message.channel.send(embed=_err(
+            "That isn't a YouTube cookies file (Netscape format with `.youtube.com` lines). Nothing changed."))
     if not text.startswith("#"):
         text = "# Netscape HTTP Cookie File\n" + text
     old = None
@@ -141,20 +140,33 @@ async def _save_cookies(message):
         await message.delete()                      # bots can't delete DMs; harmless if it fails
     except Exception:
         pass
-    note = await message.channel.send("🔄 Cookies saved. Testing YouTube…")
+    import creator_dm as cdm
+    note = await message.channel.send(view=cdm._view("cz_reset", "🔄", "Cookies saved", "testing YouTube now…", [],
+                                                     None, cdm.NEON_PURPLE, "YouTube"))
     ok = await _test_youtube()
     if ok:
         state["alerted_at"] = 0.0
-        await note.edit(content="✅ **YouTube works again** with the new cookies. Songs and links play normally."
-                        + ("" if has_login else "\n-# Note: no sign-in cookie found; it may not last long."))
+        rows = [("cz_ok", "✅", "YouTube", "works again with the new cookies"),
+                ("cz_play", "▶️", "Music", "songs and links play normally")]
+        if not has_login:
+            rows.append(("cz_warn", "⚠️", "Note", "no sign-in cookie found, so it may not last long"))
+        await note.edit(view=cdm._view("cz_ok", "✅", "YouTube fixed", "new cookies are in use", rows, None,
+                                       cdm.NEON_GREEN, "YouTube"))
         print("[cookies] new cookies from DM: YouTube OK")
     else:
         if old is not None:
             with open(COOKIE_FILE, "w", encoding="utf-8") as f:
                 f.write(old)
-        await note.edit(content="❌ YouTube still blocks these cookies, so I kept the old ones. "
-                        "Export again from a **fresh InPrivate** window, close it without signing out, and resend.")
+        await note.edit(view=cdm._view("cz_error", "❌", "Cookies rejected", "YouTube still blocks these", [
+            ("cz_reset", "♻️", "Kept", "the old cookies"),
+            ("cz_info", "ℹ️", "Try again", "export from a **fresh InPrivate** window, close it without signing out, resend")],
+            None, cdm.NEON_RED, "YouTube"))
         print("[cookies] new cookies from DM rejected by YouTube")
+
+
+def _err(text):
+    import cz_ui
+    return cz_ui.error_card(text)
 
 
 def _ago(t):
@@ -165,20 +177,23 @@ def _ago(t):
 
 
 async def _status(message):
-    note = await message.channel.send("🩺 Checking…")
+    import creator_dm as cdm
+    note = await message.channel.send(view=cdm._view("cz_gauge", "🩺", "Checking", "testing YouTube now", [], None,
+                                                     cdm.NEON_PURPLE, "Bot status"))
     ok = await _test_youtube()
     age = "missing"
     if os.path.exists(COOKIE_FILE):
         age = f"{int((time.time() - os.path.getmtime(COOKIE_FILE)) // 86400)} day(s) old"
     vcs = sum(1 for g in _bot.guilds if g.voice_client)
     up = int(time.time() - state["started"])
-    await note.edit(content=(
-        f"**🩺 Bot status**\n"
-        f"YouTube: {'✅ working' if ok else '❌ blocked → send me a new cookies .txt'}\n"
-        f"Cookies file: {age}\n"
-        f"Last YouTube block: {_ago(state['blocked_at'])}\n"
-        f"Gateway: {round(_bot.latency * 1000)} ms  ·  Servers: {len(_bot.guilds)}  ·  Playing in {vcs} VC\n"
-        f"Uptime: {up // 3600}h {up % 3600 // 60}m"))
+    rows = [("cz_play", "▶️", "YouTube", "✅ working" if ok else "❌ blocked → send me a new cookies .txt"),
+            ("cz_clip", "📎", "Cookies", age),
+            ("cz_warn", "⚠️", "Last block", _ago(state["blocked_at"])),
+            ("cz_gauge", "📡", "Gateway", f"`{round(_bot.latency * 1000)} ms`"),
+            ("cz_server", "🏠", "Servers", f"{len(_bot.guilds)}  ·  playing in {vcs} VC"),
+            ("cz_timer", "⏱️", "Uptime", f"{up // 3600}h {up % 3600 // 60}m")]
+    await note.edit(view=cdm._view("cz_gauge", "🩺", "Bot status", "live health check", rows, None,
+                                   cdm.NEON_GREEN if ok else cdm.NEON_ORANGE, "Bot status"))
 
 
 async def _on_message(message):

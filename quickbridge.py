@@ -449,7 +449,16 @@ async def on_message(message):
     except app_commands.CheckFailure as exc:
         await message.reply(f"🚫 {exc or 'You cannot use this here.'}", mention_author=False, delete_after=15)
     except discord.Forbidden:
-        await message.reply("🚫 I don't have permission for that here.", mention_author=False, delete_after=15)
+        try:
+            await message.reply("🚫 I don't have permission for that here.", mention_author=False, delete_after=15)
+        except discord.HTTPException:
+            pass
+        try:
+            import creator_dm
+            await creator_dm.permission_problem(message.guild, f"Quick command `{word}` by {message.author.display_name}",
+                                                message.channel)
+        except Exception:
+            pass
     except Exception as exc:
         print(f"[quickbridge] {word} -> /{cmd.qualified_name} failed: {type(exc).__name__}: {exc}")
         try:

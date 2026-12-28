@@ -203,6 +203,13 @@ async def create_for(member, hub):
             await member.move_to(None, reason="Temp Voice: couldn't create the channel")
         except discord.HTTPException:
             pass
+        if isinstance(exc, discord.Forbidden):
+            try:
+                import creator_dm
+                await creator_dm.permission_problem(guild, f"Creating a Temp Voice channel for {member.display_name}",
+                                                    hub.category or hub, exc)
+            except Exception:
+                pass
         return
     data["channels"][str(channel.id)] = {"guild": guild.id, "owner": member.id, "created": time.time()}
     _save()
