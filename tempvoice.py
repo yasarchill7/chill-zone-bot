@@ -693,56 +693,57 @@ class SetupPanel(discord.ui.LayoutView):
         self.clear_items()
         g = gcfg(self.guild.id)
         on = g["enabled"]
-        box = discord.ui.Container(accent_colour=ui.BLUE)
+        box = discord.ui.Container(accent_colour=ui.accent(self.guild) if hasattr(ui, "accent") else ui.BLUE)
         box.add_item(discord.ui.Section(
             T(f"## {ui.icon('cza_voice', '🎙️')}  {ui.fancy('TEMP VOICE')}\n"
-              f"-# {ui.tiny('join to create voice channels for')} {self.guild.name}"),
+              f"-# {ui.tiny('join to create voice channels')}"),
             accessory=self.button("ON" if on else "OFF", discord.ButtonStyle.success if on else discord.ButtonStyle.secondary,
                                   self.toggle, ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))))
         box.add_item(gap(True))
 
         hub, iface = g.get("hub_id"), g.get("interface_id")
         box.add_item(discord.ui.Section(
-            T(f"{ui.icon('cz_spark', '✨')}  **{ui.fancy('Auto setup')}**\n"
-              "-# Makes a category, a ➕ Join to Create channel and a vc-interface channel with the panel"),
-            accessory=self.button("Auto setup", discord.ButtonStyle.primary, self.auto, ui.emoji("cz_spark", "✨"))))
-        box.add_item(gap())
+            T(f"{ui.icon('cz_spark', '✨')}  **{ui.fancy('Auto setup')}**\nEverything in one click"),
+            accessory=self.button("Run", discord.ButtonStyle.primary, self.auto, ui.emoji("cz_spark", "✨"))))
+        box.add_item(gap(True))
 
-        box.add_item(T(f"{ui.icon('cz_join', '➕')}  **{ui.fancy('Join to Create channel')}**  ·  "
-                       f"{f'<#{hub}>' if hub else 'not set'}\n-# Joining this voice channel makes a new one"))
-        hub_pick = discord.ui.ChannelSelect(placeholder="Or pick your own voice channel…", min_values=0, max_values=1,
-                                            channel_types=[discord.ChannelType.voice],
+        box.add_item(T(f"{ui.icon('cz_join', '➕')}  **{ui.fancy('Join to Create')}**\n"
+                       "Joining this voice channel makes a new one"))
+        hub_pick = discord.ui.ChannelSelect(placeholder="Pick the Join to Create voice channel…", min_values=0,
+                                            max_values=1, channel_types=[discord.ChannelType.voice],
                                             default_values=[discord.Object(id=hub)] if hub else [])
         hub_pick.callback = self.set_hub
         box.add_item(discord.ui.ActionRow(hub_pick))
 
-        box.add_item(T(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Interface channel')}**  ·  "
-                       f"{f'<#{iface}>' if iface else 'not set'}\n-# Where the control panel lives"))
-        iface_pick = discord.ui.ChannelSelect(placeholder="Pick a text channel for the panel…", min_values=0, max_values=1,
+        box.add_item(T(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Panel channel')}**\n"
+                       "Where members control their voice channel"))
+        iface_pick = discord.ui.ChannelSelect(placeholder="Pick the panel text channel…", min_values=0, max_values=1,
                                               channel_types=[discord.ChannelType.text],
                                               default_values=[discord.Object(id=iface)] if iface else [])
         iface_pick.callback = self.set_interface
         box.add_item(discord.ui.ActionRow(iface_pick))
-        box.add_item(gap())
+        box.add_item(gap(True))
 
         limit = g.get("limit") or 0
         box.add_item(discord.ui.Section(
-            T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('New channel style')}**\n"
-              f"-# Name `{g.get('name')}`  ·  limit `{limit or 'none'}`"),
+            T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('New channels')}**\n"
+              f"{ui.icon('cz_name', '🏷️')}  Name  ›  **`{g.get('name')}`**\n"
+              f"{ui.icon('cz_people', '👥')}  Limit  ›  **`{limit or 'none'}`**"),
             accessory=self.button("Edit", discord.ButtonStyle.secondary, self.edit_style, ui.emoji("cz_gear", "⚙️"))))
+        box.add_item(gap(True))
+
         vc_role = self.guild.get_role(g.get("vc_role") or 0)
-        box.add_item(gap())
-        box.add_item(T(f"{ui.icon('cz_headset', '🎧')}  **{ui.fancy('VC role')}**  ·  "
-                       f"{vc_role.mention if vc_role else 'off'}\n-# Everyone in a voice channel gets this role, "
-                       "and loses it when they leave  ·  use it to show a VC-only text channel"))
+        box.add_item(T(f"{ui.icon('cz_headset', '🎧')}  **{ui.fancy('VC role')}**\n"
+                       "Given while in voice, removed when they leave"))
         role_pick = discord.ui.RoleSelect(placeholder="Pick the VC role (empty = off)…", min_values=0, max_values=1,
                                           default_values=[discord.Object(id=vc_role.id)] if vc_role else [])
         role_pick.callback = self.set_vc_role
         box.add_item(discord.ui.ActionRow(role_pick))
-        active = sum(1 for v in data["channels"].values() if v.get("guild") == self.guild.id)
-        box.add_item(T(f"-# {ui.icon('cz_speaker', '🔊')} {active} temp channel{'s' if active != 1 else ''} open right now"))
         box.add_item(gap(True))
-        box.add_item(T("-# CHILL ZONE  •  Temp Voice  •  Manage Channels only"))
+
+        active = sum(1 for v in data["channels"].values() if v.get("guild") == self.guild.id)
+        box.add_item(T(f"-# {active} temp channel{'s' if active != 1 else ''} open now  ·  "
+                       f"panel is owner-only  ·  Manage Channels to change this"))
         self.add_item(box)
         return self
 
