@@ -2999,6 +2999,21 @@ HELP_CATEGORIES = {   # key: (animated icon, fallback, title, one-line descripti
     "stats": ("cz_gauge", "📊", "Stats", "Invites, voice, messages, levels and every leaderboard"),
     "general": ("cza_general", "🧰", "Utility Hub", "Ping, invite, help, user info"),
 }
+HELP_HOME_SHORT = {   # short one-liners for the Home page (fit one line on a phone)
+    "music": "Songs, queue, player, radio",
+    "voice": "24/7, VC status, Join to Create",
+    "moderation": "Ban, timeout, warn, lock, cases",
+    "automod": "Filters and spam guards",
+    "security": "Security Center, lockdown, backups",
+    "staff": "Staff limits, roles, mod setup",
+    "logs": "Audit trail for every move",
+    "greetings": "Welcome with GIFs and buttons",
+    "profile": "Avatar, banner, bio, name",
+    "games": "Tic tac toe, trivia, hangman",
+    "fun": "Memes, hugs, ship, truth or dare",
+    "stats": "Invites, voice, levels, leaderboards",
+    "general": "Ping, invite, help, user info",
+}
 HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "join": "voice", "move": "voice", "leaderboard": "voice", "leave": "voice", "24_7": "voice", "vcstatus": "voice", "tempvoice": "voice",
     "mute": "voice", "unmute": "voice", "deafen": "voice", "undeafen": "voice",
@@ -3300,18 +3315,24 @@ class HelpPanel(discord.ui.LayoutView):
             f"> **{total:,}** commands  ·  **{servers:,}** servers  ·  **{members:,}** members\n"
             f"> **{today:,}** commands used today  ·  **{lifetime:,}** all-time"))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
-        lines = []
+        blocks = []
         for key, (e, f, title, sub) in HELP_CATEGORIES.items():
             if self.data[key]:
-                lines.append(f"> {_ui.icon(e, f)}  **{title}**  ·  `{len(self.data[key])}`\n> -# {sub}")
-        box.add_item(discord.ui.TextDisplay("\n".join(lines)))
+                blocks.append(f"> {_ui.icon(e, f)}  **{title}**  ·  `{len(self.data[key])}`\n"
+                              f"> -# {HELP_HOME_SHORT.get(key, sub)}")
+        box.add_item(discord.ui.TextDisplay("\n> \n".join(blocks)))          # a light gap between modules
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        box.add_item(discord.ui.TextDisplay(
+            f"> {_ui.icon('cza_spark', '⚡')}  **{_ui.fancy('Quick commands')}**\n"
+            f"> -# Owner & admins: type **`quick`** in chat for no-slash commands  ·  "
+            f"`timeout @user 10m` · `ban` · `clear 20` · `lock`"))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
         box.add_item(discord.ui.TextDisplay(
-            f"> {_ui.icon('cz_list', '📋')}  Open a module from the menu below — every command shows what it does.\n"
-            f"> -# Click any blue command to use it straight away.\n"
-            f"> {_ui.icon('cza_spark', '⚡')}  Owner & admins: type **`quick`** in chat for no-slash commands "
-            f"(`timeout @user 10m`, `ban`, `clear 20`, `lock`…)\n"
-            f"> {_ui.icon('cz_shield', '🛡️')}  **Built & secured by** {_creator_link()}  {_ui.icon('cz_crown', '👑')}"))
+            f"> {_ui.icon('cz_list', '📋')}  Open a module from the menu below\n"
+            f"> -# Every command shows what it does  ·  click a blue command to use it"))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        box.add_item(discord.ui.TextDisplay(
+            f"### {_ui.icon('cz_shield', '🛡️')}  Built & secured by {_creator_link()}  {_ui.icon('cz_crown', '👑')}"))
         return [None]
 
     def _category(self, box):
