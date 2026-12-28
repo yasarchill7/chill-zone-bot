@@ -153,27 +153,69 @@ async def loop():
 
 
 # ------------------------------------------------------------------------------------------- panel
-def panel_embed(guild):
-    c = cfg(guild.id)
-    on = c["on"]
-    lines = [f"## 📊  {ui.fancy('SERVER STATS CHANNELS')}",
-             f"-# {ui.tiny('live numbers as locked voice channels')}", "",
-             f"**Status**  ┃  {'🟢 ON' if on else '🔴 OFF'}",
-             "**Counters**  ┃  " + "  ·  ".join(f"{KINDS[k][1]} {KINDS[k][0]}" for k in c["kinds"] if k in KINDS) or "none",
-             "", "-# Updates every 10 minutes  ·  Turning it OFF deletes the stats channels"]
-    return discord.Embed(description="\n".join(lines), color=ui.accent(guild) if hasattr(ui, "accent") else ui.BLUE)
+NEON = {   # counter -> neon icon name, fallback emoji, short note
+    "members": ("cz_people", "👥", "people in the server, bots not counted"),
+    "online": ("cz_on", "🟢", "members online right now"),
+    "voice": ("cz_headset", "🎙️", "people in voice channels"),
+    "boosts": ("cz_boost", "🚀", "server boosts"),
+    "bots": ("cz_robot", "🤖", "bots in the server"),
+    "total": ("cz_server", "📈", "everyone, bots included"),
+}
 
 
-class CounterPanel(discord.ui.View):
-    def __init__(self, guild, user_id):
+def _btn(label, style, callback, emoji=None):
+    b = discord.ui.Button(label=label, style=style, emoji=emoji)
+    b.callback = callback
+    return b
+
+
+def _toggle(on, callback):
+    return _btn("ON" if on else "OFF", discord.ButtonStyle.success if on else discord.ButtonStyle.secondary,
+                callback, ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))
+
+
+class CounterPanel(discord.ui.LayoutView):
+    def __init__(self, guild, user_id, nums=None):
         super().__init__(timeout=600)
-        self.guild, self.user_id, self.message = guild, user_id, None
-        c = cfg(guild.id)
-        self.toggle.label = "Turn OFF" if c["on"] else "Turn ON"
-        self.toggle.style = discord.ButtonStyle.danger if c["on"] else discord.ButtonStyle.success
-        self.pick.options = [discord.SelectOption(label=v[0], value=k, emoji=v[1], default=k in c["kinds"])
-                             for k, v in KINDS.items()]
-        self.pick.max_values = len(KINDS)
+        self.guild, self.user_id, self.nums, self.message = guild, user_id, nums or {}, None
+        self.build()
+
+    def build(self):
+        self.clear_items()
+        c = cfg(self.guild.id)
+        on = c["on"]
+        color = ui.accent(self.guild) if hasattr(ui, "accent") else ui.BLUE
+        box = discord.ui.Container(accent_colour=color)
+        head = discord.ui.TextDisplay(f"## {ui.icon('cz_gauge', '📊')}  {ui.fancy('SERVER STATS')}\n"
+                                      f"-# {ui.tiny('live numbers as locked voice channels')}")
+        if _bot and _bot.user:
+            box.add_item(discord.ui.Section(head, accessory=discord.ui.Thumbnail(_bot.user.display_avatar.url)))
+        else:
+            box.add_item(head)
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        state = f"{ui.icon('cz_on', '🟢')} **ON**" if on else f"{ui.icon('cz_off', '🔴')} **OFF**"
+        box.add_item(discord.ui.Section(discord.ui.TextDisplay(
+            f"{ui.icon('cz_spark', '⚡')}  **{ui.fancy('Stats channels')}**  ┃  {state}\n"
+            f"-# {'Shown in 📊 SERVER STATS  ·  updates every 10 minutes' if on else 'Turn on to create the stats channels'}"),
+            accessory=_toggle(on, self.flip)))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
+        box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_list', '📋')}  **{ui.fancy('Counters')}**  "
+                                            f"-# {ui.tiny('pick what to show')}"))
+        for kind, (label, emo, _) in KINDS.items():
+            ic, fb, note = NEON[kind]
+            value = self.nums.get(kind)
+            shown = f"  ›  **`{value}`**" if value is not None else ""
+            box.add_item(discord.ui.Section(discord.ui.TextDisplay(
+                f"{ui.icon(ic, fb)}  **{label}**{shown}\n-# {note}"),
+                accessory=_toggle(kind in c["kinds"], self.pick(kind))))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        row = discord.ui.ActionRow(
+            _btn("Update now", discord.ButtonStyle.primary, self.refresh, ui.emoji("cz_reset", "🔄")))
+        box.add_item(row)
+        box.add_item(discord.ui.TextDisplay(
+            f"-# {ui.icon('cz_info', 'ℹ️')} Turning it OFF deletes the stats channels  ·  "
+            f"Discord allows a rename every 10 minutes"))
+        self.add_item(box)
 
     async def interaction_check(self, inter):
         if inter.user.id != self.user_id:
@@ -183,27 +225,35 @@ class CounterPanel(discord.ui.View):
         return True
 
     async def redraw(self, inter):
-        new = CounterPanel(self.guild, self.user_id)
-        new.message = self.message
-        await inter.edit_original_response(embed=panel_embed(self.guild), view=new)
+        try:
+            self.nums = await numbers(inter.guild)
+        except Exception:
+            pass
+        self.build()
+        await inter.edit_original_response(view=self)
 
-    @discord.ui.select(placeholder="Pick the counters to show", min_values=1, max_values=6, options=[
-        discord.SelectOption(label="x", value="x")])
-    async def pick(self, inter, select):
-        c = cfg(inter.guild.id)
-        c["kinds"] = [k for k in KINDS if k in select.values]
-        _save()
-        await inter.response.defer()
-        if c["on"]:
-            try:
-                await ensure_channels(inter.guild, f"Server stats changed by {inter.user}")
-                await update(inter.guild)
-            except discord.Forbidden:
-                return await inter.followup.send(embed=ui.error_card("I need **Manage Channels** for this."), ephemeral=True)
-        await self.redraw(inter)
+    def pick(self, kind):
+        async def callback(inter):
+            c = cfg(inter.guild.id)
+            if kind in c["kinds"]:
+                if len(c["kinds"]) == 1:
+                    return await inter.response.send_message(embed=ui.error_card("Keep at least one counter."),
+                                                             ephemeral=True)
+                c["kinds"].remove(kind)
+            else:
+                c["kinds"] = [k for k in KINDS if k in c["kinds"] or k == kind]
+            _save()
+            await inter.response.defer()
+            if c["on"]:
+                try:
+                    await ensure_channels(inter.guild, f"Server stats changed by {inter.user}")
+                except discord.Forbidden:
+                    return await inter.followup.send(embed=ui.error_card("I need **Manage Channels** for this."),
+                                                     ephemeral=True)
+            await self.redraw(inter)
+        return callback
 
-    @discord.ui.button(label="Turn ON", style=discord.ButtonStyle.success, emoji="⚡")
-    async def toggle(self, inter, button):
+    async def flip(self, inter):
         c = cfg(inter.guild.id)
         await inter.response.defer()
         why = f"Server stats turned {'off' if c['on'] else 'on'} by {inter.user}"
@@ -222,8 +272,7 @@ class CounterPanel(discord.ui.View):
             return await inter.followup.send(embed=ui.error_card("I need **Manage Channels** for this."), ephemeral=True)
         await self.redraw(inter)
 
-    @discord.ui.button(label="Update now", style=discord.ButtonStyle.secondary, emoji="🔄")
-    async def refresh(self, inter, button):
+    async def refresh(self, inter):
         await inter.response.defer()
         if cfg(inter.guild.id)["on"]:
             await update(inter.guild)
@@ -239,9 +288,9 @@ async def counters_setup(inter: discord.Interaction):
     perms = inter.user.guild_permissions
     if not (perms.manage_guild or perms.administrator or inter.user.id == inter.guild.owner_id):
         return await inter.response.send_message(embed=ui.error_card("You need Manage Server to use this."), ephemeral=True)
-    panel = CounterPanel(inter.guild, inter.user.id)
-    await inter.response.send_message(embed=panel_embed(inter.guild), view=panel)
-    panel.message = await inter.original_response()
+    await inter.response.defer()
+    panel = CounterPanel(inter.guild, inter.user.id, await numbers(inter.guild))
+    panel.message = await inter.followup.send(view=panel, wait=True)
 
 
 def setup(bot):
