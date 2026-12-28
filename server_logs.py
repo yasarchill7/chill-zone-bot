@@ -258,7 +258,13 @@ def setup_server_logs(bot):
         if channel is None:
             return None
         perms = channel.permissions_for(guild.me)
-        if not (perms.send_messages and perms.embed_links):
+        if not (perms.view_channel and perms.send_messages and perms.embed_links):
+            try:
+                import creator_dm
+                bot.loop.create_task(creator_dm.permission_problem(
+                    guild, f"Posting {EVENTS[event][1]} logs (I can't send messages there)", channel))
+            except Exception:
+                pass
             return None
         return channel
 
@@ -362,6 +368,16 @@ def setup_server_logs(bot):
 
     @bot.listen("on_ready")
     async def logs_ready():
+        for guild in bot.guilds:
+            c = store.get(str(guild.id))
+            if c:
+                chans = {k: guild.get_channel(v) for k, v in c.get("channels", {}).items() if v}
+                bad = [k for k, ch in chans.items() if ch is None or not (ch.permissions_for(guild.me).send_messages
+                                                                         and ch.permissions_for(guild.me).embed_links)]
+                print(f"[logs] {guild.name}: enabled={c.get('enabled')} channels={sorted(chans)} "
+                      f"unusable={bad} audit_log_perm={guild.me.guild_permissions.view_audit_log}")
+            else:
+                print(f"[logs] {guild.name}: not set up")
         for guild in bot.guilds:
             if active(guild.id):
                 await cache_invites(guild)
