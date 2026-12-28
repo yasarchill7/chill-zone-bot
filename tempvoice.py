@@ -39,7 +39,7 @@ REGIONS = [                   # value, label
 NO_PINGS = discord.AllowedMentions.none()
 
 _bot = None
-data = {"guilds": {}, "channels": {}}   # guilds: settings per server · channels: temp VC id -> info
+data = {"guilds": {}, "channels": {}, "marks": {}}   # marks: panel mute/deafen, kept to that one VC · guilds: settings per server · channels: temp VC id -> info
 _last_create = {}
 
 
@@ -49,9 +49,10 @@ def _load():
     try:
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             loaded = json.load(f)
-        data = {"guilds": loaded.get("guilds", {}), "channels": loaded.get("channels", {})}
+        data = {"guilds": loaded.get("guilds", {}), "channels": loaded.get("channels", {}),
+                "marks": loaded.get("marks", {})}
     except (OSError, ValueError):
-        data = {"guilds": {}, "channels": {}}
+        data = {"guilds": {}, "channels": {}, "marks": {}}
 
 
 def _save():
@@ -150,10 +151,10 @@ async def my_channel(inter, need_owner=True):
     if channel is None or info is None:
         await fail(inter, "Join your temp voice channel first, then use the panel.")
         return None
-    if need_owner and info["owner"] != inter.user.id and not can_admin(inter.user):
+    if need_owner and info["owner"] != inter.user.id:
         owner = inter.guild.get_member(info["owner"])
-        await fail(inter, f"Only the owner ({owner.display_name if owner else 'someone else'}) can do that. "
-                          "If they left, press Claim.")
+        await fail(inter, f"Only the owner of this channel ({owner.display_name if owner else 'someone else'}) "
+                          "can use the panel. If the owner left, press **Claim** to become the owner.")
         return None
     return channel
 
@@ -202,6 +203,49 @@ async def create_for(member, hub):
         await delete_temp(channel, "owner left before moving")
 
 
+def _marks(guild_id):
+    return data.setdefault("marks", {}).setdefault(str(guild_id), {})
+
+
+def set_mark(member, channel, flag, value):
+    """Remember a panel mute/deafen so it only applies inside that one temp VC."""
+    marks = _marks(member.guild.id)
+    m = marks.get(str(member.id))
+    if value:
+        if m is None or m.get("ch") != channel.id:
+            m = {"ch": channel.id, "mute": False, "deaf": False}
+        m[flag] = True
+        marks[str(member.id)] = m
+    elif m and m.get("ch") == channel.id:
+        m[flag] = False
+        if not m["mute"] and not m["deaf"]:
+            marks.pop(str(member.id), None)
+    _save()
+
+
+async def apply_marks(member, channel):
+    """In the VC where they were muted: keep them muted. Anywhere else: undo it."""
+    m = _marks(member.guild.id).get(str(member.id))
+    if not m or channel is None or member.voice is None:
+        return                                      # not connected: undo when they join somewhere
+    inside = channel.id == m["ch"]
+    change = {}
+    if m["mute"] and member.voice.mute != inside:
+        change["mute"] = inside
+    if m["deaf"] and member.voice.deaf != inside:
+        change["deafen"] = inside
+    if not temp_info(m["ch"]):                      # that channel is gone: undo for good
+        _marks(member.guild.id).pop(str(member.id), None)
+        _save()
+        change = {k: False for k in ("mute", "deafen") if getattr(member.voice, "mute" if k == "mute" else "deaf")
+                  and m["mute" if k == "mute" else "deaf"]}
+    if change:
+        try:
+            await member.edit(**change, reason="Temp Voice: panel mute/deafen only counts in that channel")
+        except discord.HTTPException:
+            pass
+
+
 async def delete_temp(channel, why):
     data["channels"].pop(str(channel.id), None)
     _save()
@@ -217,14 +261,17 @@ async def on_voice(member, before, after):
     afk_ch = member.guild.afk_channel
     was = before.channel is not None and before.channel != afk_ch
     now = after.channel is not None and after.channel != afk_ch
-    if was != now:
-        await sync_vc_role(member, now)
-    if member.bot and not (before.channel and temp_info(before.channel.id)):
-        return
     guild = member.guild
     g = gcfg(guild.id)
-    if after.channel and after.channel.id == g.get("hub_id") and g.get("enabled") and not member.bot:
-        await create_for(member, after.channel)
+    creating = after.channel and after.channel.id == g.get("hub_id") and g.get("enabled") and not member.bot
+    if creating:
+        await create_for(member, after.channel)          # first: the channel (the role can wait a moment)
+    if was != now:
+        asyncio.create_task(sync_vc_role(member, now))
+    if not member.bot and not creating:
+        await apply_marks(member, after.channel)
+    if member.bot and not (before.channel and temp_info(before.channel.id)):
+        return
     if before.channel and before.channel != after.channel and temp_info(before.channel.id):
         humans = [m for m in before.channel.members if not m.bot]
         if not humans:
@@ -454,6 +501,7 @@ async def act_kick(inter):
 
 
 def voice_set(key, value, word, icon_name, fallback, perm):
+    edit_key = "deafen" if key == "deaf" else key
     """Mute / Unmute / Deafen / Undeafen: pick members in your channel."""
     async def action(inter):
         channel = await my_channel(inter)
@@ -479,7 +527,8 @@ def voice_set(key, value, word, icon_name, fallback, perm):
                 if value and (m.id == i.guild.owner_id or (m.guild_permissions.administrator and not can_admin(i.user))):
                     continue
                 try:
-                    await m.edit(**{key: value}, reason=f"Temp Voice {word.lower()} by {i.user}")
+                    await m.edit(**{edit_key: value}, reason=f"Temp Voice {word.lower()} by {i.user}")
+                    set_mark(m, channel, key, value)
                     done.append(m.display_name)
                 except discord.HTTPException:
                     pass
