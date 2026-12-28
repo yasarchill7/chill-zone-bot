@@ -193,7 +193,16 @@ async def create_for(member, hub):
             name, category=category, overwrites=overwrites, user_limit=int(g.get("limit") or 0),
             bitrate=min(hub.bitrate, guild.bitrate_limit), reason=f"Temp Voice for {member}")
     except discord.HTTPException as exc:
-        print(f"[tempvoice] create failed in {guild.name}: {exc}")
+        me = guild.me
+        perms = (hub.category or hub).permissions_for(me)
+        need = [n for n in ("manage_channels", "manage_roles", "move_members", "connect", "view_channel")
+                if not getattr(perms, n)]
+        print(f"[tempvoice] create failed in {guild.name}: {exc} | my roles: "
+              f"{', '.join(r.name for r in me.roles[1:]) or 'none'} | missing here: {', '.join(need) or 'none'}")
+        try:
+            await member.move_to(None, reason="Temp Voice: couldn't create the channel")
+        except discord.HTTPException:
+            pass
         return
     data["channels"][str(channel.id)] = {"guild": guild.id, "owner": member.id, "created": time.time()}
     _save()
