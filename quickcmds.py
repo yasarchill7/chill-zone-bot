@@ -40,6 +40,7 @@ ALIASES = {"mute": "timeout", "to": "timeout", "unmute": "untimeout", "purge": "
            "dc": "vckick", "disconnect": "vckick", "sm": "slowmode", "pull": "drag", "move": "drag", "warns": "warnings", "unwarn": "clearwarns",
            "b": "ban", "k": "kick", "t": "timeout"}
 HELP = [
+    ("cz_gauge", "📡", "ping", "help  ·  bot speed and the full command menu"),
     ("cz_timer", "⏱️", "timeout @user 10m reason", "untimeout @user"),
     ("cz_gavel", "🔨", "ban @user reason", "unban 1234…  ·  kick @user reason"),
     ("cz_trash", "🧹", "clear 20", "clear 20 @user"),

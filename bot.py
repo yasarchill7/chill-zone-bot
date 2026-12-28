@@ -735,6 +735,7 @@ async def _resolve_stream(track):
 
     info = await loop.run_in_executor(None, fetch)
 
+    track["_info_json"] = await loop.run_in_executor(None, info_json, info)
     track["stream_url"] = info["url"]
     track["stream_headers"] = info.get("http_headers") or {}
     track["stream_time"] = time.time()
@@ -1114,6 +1115,34 @@ def ydl_extract(query, options):
     slow = {k: v for k, v in options.items() if k != "extractor_args"}
     with yt_dlp.YoutubeDL(slow) as ydl:
         return ydl.extract_info(query, download=False)
+
+def info_json(info):
+    """The lookup result as JSON (server only), so the audio pipe can reuse it instead of
+    asking YouTube again. That second lookup was most of the delay on play and skip."""
+    if not PIPE_VIA_YTDLP or not info:
+        return None
+    try:
+        return json.dumps(yt_dlp.YoutubeDL.sanitize_info(info))
+    except Exception:
+        return None
+
+
+class PipedFFmpeg(discord.FFmpegPCMAudio):
+    """FFmpeg fed by a yt-dlp download. On stop/skip the download is killed FIRST, so FFmpeg
+    exits at once instead of the player waiting for it."""
+
+    def __init__(self, feeder, **kwargs):
+        self._feeder = feeder
+        super().__init__(feeder.stdout, pipe=True, **kwargs)
+
+    def cleanup(self):
+        try:
+            if self._feeder.poll() is None:
+                self._feeder.kill()
+        except Exception:
+            pass
+        super().cleanup()
+
 
 def _usable(info):
     if not info:
@@ -1713,6 +1742,7 @@ async def extract_tracks(query):
                     track["stream_url"] = entry["url"]
                     track["stream_headers"] = entry.get("http_headers") or {}
                     track["stream_time"] = time.time()
+                    track["_info_json"] = info_json(entry)
                 tracks.append(track)
             return tracks
 
@@ -1727,6 +1757,7 @@ async def extract_tracks(query):
             track["stream_url"] = info["url"]
             track["stream_headers"] = info.get("http_headers") or {}
             track["stream_time"] = time.time()
+            track["_info_json"] = info_json(info)
         return [track]
 
     tracks = await loop.run_in_executor(None, fetch)
@@ -1988,15 +2019,23 @@ async def start_next(ctx):
             old = ytdlp_pipes.pop(guild_id, None)
             if old and old.poll() is None:
                 old.kill()
+            source_args = [track.get("url") or audio_url]
+            if track.get("_info_json") and stream_is_fresh(track):
+                import tempfile
+                fd, info_path = tempfile.mkstemp(suffix=".info.json")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(track["_info_json"])
+                source_args = ["--load-info-json", info_path]    # no second YouTube lookup
+                import threading
+                threading.Timer(60, lambda p=info_path: os.path.exists(p) and os.remove(p)).start()
             proc = subprocess.Popen(
                 [_sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist",
                  "-f", "bestaudio/best" if "soundcloud.com" in str(track.get("url")) else YDL_OPTIONS["format"],
-                 "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-",
-                 track.get("url") or audio_url],
+                 "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-", *source_args],
                 stdout=subprocess.PIPE, stderr=None)
             ytdlp_pipes[guild_id] = proc
             pipe_opts = {"before_options": f"-ss {seek}" if seek > 0 else "", "options": opts["options"]}
-            raw = discord.FFmpegPCMAudio(proc.stdout, pipe=True, executable=FFMPEG_PATH, **pipe_opts)
+            raw = PipedFFmpeg(proc, executable=FFMPEG_PATH, **pipe_opts)
         else:
             raw = discord.FFmpegPCMAudio(audio_url, executable=FFMPEG_PATH, **opts)
         source = discord.PCMVolumeTransformer(raw, volume=volumes.get(guild_id, 0.5))
@@ -2200,13 +2239,32 @@ def _speed_bar(ms):
 
 @bot.tree.command(name="ping", description="Check CHILL ZONE BOT's speed")
 async def slash_ping(interaction: discord.Interaction):
-    gateway = round(bot.latency * 1000) if bot.latency == bot.latency else None
     started = time.perf_counter()
     await interaction.response.send_message(
         view=_ping_view([f"-# {_ui.tiny('measuring speed…')}"]))
     api = round((time.perf_counter() - started) * 1000)
+    lines, foot = _ping_result(interaction.guild, api)
+    try:
+        await interaction.edit_original_response(view=_ping_view(lines, foot))
+    except discord.HTTPException:
+        pass
 
-    voice = interaction.guild.voice_client if interaction.guild else None
+
+async def quick_ping(message):
+    """`ping` typed in chat (quick command)."""
+    started = time.perf_counter()
+    msg = await message.reply(view=_ping_view([f"-# {_ui.tiny('measuring speed…')}"]), mention_author=False)
+    api = round((time.perf_counter() - started) * 1000)
+    lines, foot = _ping_result(message.guild, api)
+    try:
+        await msg.edit(view=_ping_view(lines, foot))
+    except discord.HTTPException:
+        pass
+
+
+def _ping_result(guild, api):
+    gateway = round(bot.latency * 1000) if bot.latency == bot.latency else None
+    voice = guild.voice_client if guild else None
     voice_ms = None
     if voice is not None and voice.is_connected():
         try:
@@ -2214,7 +2272,7 @@ async def slash_ping(interaction: discord.Interaction):
         except Exception:
             voice_ms = None
     worst = max(v for v in (gateway, api) if v is not None) if (gateway or api) else 0
-    status = "Excellent" if worst < 150 else "Good" if worst < 350 else "Slow"
+    status = "Excellent" if worst < 150 else "Good" if worst < 450 else "Slow"
     lines = [
         f"{_ui.icon('cz_gauge', '📡')}  **Gateway**  ›  `{gateway if gateway is not None else '—'} ms`  "
         f"{_speed_bar(gateway)}{_speed_tag(gateway)}",
@@ -2225,10 +2283,7 @@ async def slash_ping(interaction: discord.Interaction):
     mood = {"Excellent": ("cz_on", "🟢"), "Good": ("cz_warn", "🟡"), "Slow": ("cz_off", "🔴")}[status]
     foot = (f"{_ui.icon(*mood)}  **{_ui.fancy(status.upper())}**  ·  "
             f"{_ui.icon('cz_timer', '⏱️')} online since <t:{int(_BOOTED_AT)}:R>")
-    try:
-        await interaction.edit_original_response(view=_ping_view(lines, foot))
-    except discord.HTTPException:
-        pass
+    return lines, foot
 
 
 async def handle_music_request(interaction, query, expected_type=None):
@@ -3338,6 +3393,33 @@ class HelpPanel(discord.ui.LayoutView):
                 await self.message.edit(view=self)
             except discord.HTTPException:
                 pass
+
+
+async def quick_help(message):
+    """`help` typed in chat (quick command)."""
+    ids = await _help_command_ids(message.guild)
+    panel = HelpPanel(message.author, _help_data(message.guild, ids))
+    panel.message = await message.reply(view=panel, mention_author=False,
+                                        allowed_mentions=discord.AllowedMentions.none())
+
+
+@bot.listen("on_message")
+async def _quick_ping_help(message):
+    if message.guild is None or message.author.bot or not isinstance(message.author, discord.Member):
+        return
+    word = message.content.strip().lower().lstrip("!.")
+    if word not in ("ping", "help"):
+        return
+    try:
+        import quickcmds as _qc
+        if not (_qc.allowed(message.author) and _qc.enabled(message.guild.id)):
+            return
+    except Exception:
+        return
+    try:
+        await (quick_ping(message) if word == "ping" else quick_help(message))
+    except discord.HTTPException as exc:
+        print(f"[quick] {word} failed: {exc}")
 
 
 @bot.tree.command(name="help", description="Every CHILL ZONE BOT command, sorted into modules")
