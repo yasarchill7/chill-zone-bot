@@ -11,7 +11,7 @@ blocked from the matching action). A leading ! or . also works ("!ban @user").
     clear 20  (or clear 20 @user) lock / unlock [#ch]  hide / unhide [#ch]
     slowmode 10s | off            nick @user name | reset
     role @user @role (add or remove)
-    vcmute / vcunmute @user       vcdeafen / vcundeafen @user      vckick @user      drag @user [#vc]
+    mute / unmute @user (server mute)   df / undf @user (server deafen)   mute here / df here      vckick @user      drag @user [#vc]
     warn @user reason             warnings @user      clearwarns @user
     join · leave · play <song> · skip · previous · pause · resume · stop · loop · autoplay
     queue · np · volume 50 · shuffle · clearqueue · remove 3 · 247
@@ -36,7 +36,9 @@ RULE_FOR = {"timeout": "timeouts", "untimeout": "timeouts", "ban": "bans", "unba
             "vcmute": "server_mutes", "vcunmute": "server_mutes", "vcdeafen": "server_mutes",
             "vcundeafen": "server_mutes", "vckick": "move_members", "drag": "move_members",
             "warn": "timeouts", "warnings": None, "clearwarns": "timeouts"}
-ALIASES = {"mute": "timeout", "to": "timeout", "unmute": "untimeout", "purge": "clear", "nickname": "nick",
+ALIASES = {"mute": "vcmute", "unmute": "vcunmute", "df": "vcdeafen", "deaf": "vcdeafen", "deafen": "vcdeafen", "vcdf": "vcdeafen",
+           "undf": "vcundeafen", "undeaf": "vcundeafen", "undeafen": "vcundeafen", "vcundf": "vcundeafen",
+           "to": "timeout", "untimeout": "untimeout", "uto": "untimeout", "purge": "clear", "nickname": "nick",
            "dc": "vckick", "disconnect": "vckick", "sm": "slowmode", "pull": "drag", "move": "drag", "warns": "warnings", "unwarn": "clearwarns",
            "b": "ban", "k": "kick", "t": "timeout"}
 HELP = [
@@ -48,7 +50,8 @@ HELP = [
     ("cz_gauge", "🐢", "slowmode 10s", "slowmode off"),
     ("cz_name", "🏷️", "nick @user New Name", "nick @user reset"),
     ("cz_join", "🎭", "role @user @role", "adds it, or removes it if they have it"),
-    ("cz_headset", "🎧", "vcmute @user  ·  vcunmute @user", "vcdeafen / vcundeafen @user  ·  vckick @user"),
+    ("cz_headset", "🎧", "mute @user  ·  unmute @user", "server mute  ·  `mute here` = everyone in your VC  ·  tag many: `mute @a @b`"),
+    ("cz_speaker", "🔇", "df @user  ·  undf @user", "server deafen (also deaf / deafen / undeaf / undeafen)  ·  `df here`  ·  vckick @user"),
     ("cz_move", "🧲", "drag @user", "pulls them into your voice channel  ·  drag @user #vc"),
     ("cz_warn", "⚠️", "warn @user reason", "warnings @user  ·  clearwarns @user"),
     ("cza_music", "🎵", "join  ·  leave  ·  play song name", "skip · previous · pause · resume · stop · loop · autoplay"),
@@ -225,9 +228,61 @@ async def on_message(message):
         pass
 
 
+VOICE_MULTI = {"vcmute": ("mute", True, "Server Muted", "🔇"), "vcunmute": ("mute", False, "Unmuted", "🎙️"),
+               "vcdeafen": ("deafen", True, "Deafened", "🔕"), "vcundeafen": ("deafen", False, "Undeafened", "🔔")}
+
+
+async def voice_many(word, args, message):
+    """mute / unmute / df / undf for `here` (everyone in your VC) or several tagged members."""
+    guild, author = message.guild, message.author
+    key, value, title, emoji = VOICE_MULTI[word]
+    why = f"{author} (quick command)"[:500]
+    if args[0].lower() in ("here", "all", "vc"):
+        if author.voice is None or author.voice.channel is None:
+            return ui.error_card("Join a voice channel first, then use `" + args[0] + "` for everyone in it.")
+        vc = author.voice.channel
+        targets = [m for m in vc.members if m.id != author.id and not m.bot]
+        where = vc.mention
+    else:
+        targets, seen = [], set()
+        for tok in args:
+            m = await get_member(guild, tok)
+            if m is not None and m.id not in seen:
+                seen.add(m.id)
+                targets.append(m)
+        where = None
+    if blocked_by_admin_guard(guild, author, word):
+        return ui.error_card("The server owner has blocked this for you in /admin setup.")
+    done, skipped = [], []
+    for m in targets:
+        state = getattr(m.voice, "mute" if key == "mute" else "deaf", None) if m.voice else None
+        if m.voice is None or m.voice.channel is None:
+            skipped.append(f"{m.display_name} (not in VC)")
+            continue
+        if can_touch(author, m):
+            skipped.append(f"{m.display_name} (higher role)")
+            continue
+        if state == value:
+            continue
+        try:
+            await m.edit(**{key: value}, reason=why)
+            done.append(m.mention)
+        except discord.HTTPException:
+            skipped.append(f"{m.display_name} (failed)")
+    if not done and not skipped:
+        return ui.error_card("Nobody to change: everyone is already " + title.lower() + ".")
+    lines = [f"**{len(done)}** member(s)" + (f" in {where}" if where else ""), " ".join(done)[:900] if done else ""]
+    if skipped:
+        lines.append("-# Skipped: " + ", ".join(skipped)[:300])
+    return card("cz_headset", emoji, title, lines, author)
+
+
 async def run(word, args, message):
     guild, author, ch = message.guild, message.author, message.channel
     why = lambda extra="": f"{author} (quick command){': ' + extra if extra else ''}"[:500]
+    if word in VOICE_MULTI and args and (args[0].lower() in ("here", "all", "vc")
+                                         or sum(1 for a in args if re.fullmatch(r"<@!?\d+>", a)) > 1):
+        return await voice_many(word, args, message)
     member_first = word in ("drag", "warn", "warnings", "clearwarns", "timeout", "untimeout", "ban", "kick", "nick", "role", "vcmute", "vcunmute",
                             "vcdeafen", "vcundeafen", "vckick")
     target = None
