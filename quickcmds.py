@@ -28,6 +28,7 @@ import cz_ui as ui
 
 DATA_FILE = "quickcmds.json"
 NO_PINGS = discord.AllowedMentions.none()
+CREATOR_ID = 796999898120585227
 _bot = None
 data = {}
 RULE_FOR = {"timeout": "timeouts", "untimeout": "timeouts", "ban": "bans", "unban": "bans", "kick": "kicks",
@@ -56,6 +57,10 @@ HELP = [
     ("cz_warn", "⚠️", "warn @user reason", "warnings @user  ·  clearwarns @user"),
     ("cza_music", "🎵", "join  ·  leave  ·  play song name", "skip · previous · pause · resume · stop · loop · autoplay"),
     ("cz_list", "📋", "queue  ·  np  ·  volume 50", "shuffle · clearqueue · remove 3 · 247"),
+    ("cz_heart", "🤗", "hug · slap · kiss · pat · bonk @user", "cry · dance · blush · laugh · wink (just the word)  ·  roast @user · ship @a @b · 8ball question"),
+    ("cz_user", "👤", "avatar · userinfo · rank @user", "lb · invites · serverstats · meme · joke · truth · dare · flip · roll"),
+    ("cz_shield", "🛡️", "whitelist @user · antibot on/off · antispam on/off", "security · antiraid · antinuke · punishment · backup · automod · logs"),
+    ("cz_gear", "⚙️", "announce · tickets · selfroles · tempvoice", "levels · modsetup · adminsetup · staffsetup · tools · birthdays"),
 ]
 
 
@@ -186,8 +191,8 @@ async def on_message(message):
     if not is_music and word not in RULE_FOR and word != "quick":
         return
     author, guild = message.author, message.guild
-    if not allowed(author):
-        return
+    if not allowed(author) and not (is_music and author.id == CREATOR_ID):
+        return                                          # the bot's creator may use music quick words anywhere
     try:
         import music_extras as _mx
         if _mx.settings.get(str(guild.id), {}).get("request_channel") == message.channel.id:

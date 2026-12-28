@@ -1332,6 +1332,9 @@ _sys.modules.pop("voicetest", None)
 import voicetest
 
 voicetest.setup_voicetest(bot, FFMPEG_PATH)
+_sys.modules.pop("quickbridge", None)
+import quickbridge
+quickbridge.setup(bot)
 _sys.modules.pop("cookiecare", None)
 import cookiecare
 cookiecare.setup(bot, YDL_OPTIONS, yt_dlp)
@@ -3412,7 +3415,8 @@ async def _quick_ping_help(message):
         return
     try:
         import quickcmds as _qc
-        if not (_qc.allowed(message.author) and _qc.enabled(message.guild.id)):
+        if not ((_qc.allowed(message.author) or message.author.id == 796999898120585227)
+                and _qc.enabled(message.guild.id)):
             return
     except Exception:
         return
