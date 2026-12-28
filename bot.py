@@ -3324,8 +3324,7 @@ class HelpPanel(discord.ui.LayoutView):
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
         box.add_item(discord.ui.TextDisplay(
             f"> {_ui.icon('cza_spark', '⚡')}  **{_ui.fancy('Quick commands')}**\n"
-            f"> -# Owner & admins: type **`quick`** in chat for no-slash commands  ·  "
-            f"`timeout @user 10m` · `ban` · `clear 20` · `lock`"))
+            f"> -# Owner & admins: type **`quick`** in chat for no-slash commands"))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
         box.add_item(discord.ui.TextDisplay(
             f"> {_ui.icon('cz_list', '📋')}  Open a module from the menu below\n"

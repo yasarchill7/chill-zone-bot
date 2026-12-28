@@ -169,6 +169,90 @@ def help_embed(guild):
     return ui.footer(discord.Embed(description="\n".join(lines), color=ui.BLUE), "CHILL ZONE  •  Quick Commands")
 
 
+QUICK_SECTIONS = {   # key: (icon, fallback, title, short line, [(command, what it does)])
+    "mod": ("cza_mod", "🔨", "Moderation", "timeout, ban, warn, clear, lock", [
+        ("timeout @user 10m", "timeout  ·  short: `to`"), ("untimeout @user", "remove it  ·  short: `uto`"),
+        ("ban @user reason", "ban"), ("unban 1234…", "unban by ID"), ("kick @user", "kick"),
+        ("warn @user reason", "warn"), ("warnings @user", "see warnings"), ("clearwarns @user", "clear warnings"),
+        ("clear 20", "delete messages  ·  add @user for one person"), ("lock  ·  unlock", "this channel  ·  add #channel"),
+        ("hide  ·  unhide", "this channel  ·  add #channel"), ("slowmode 10s", "slowmode  ·  `slowmode off`"),
+        ("nick @user Name", "nickname  ·  `nick @user reset`"), ("role @user @role", "give, or take if they have it")]),
+    "voice": ("cza_voice", "🎙️", "Voice", "server mute, deafen, drag", [
+        ("mute @user", "server mute"), ("unmute @user", "server unmute"),
+        ("df @user", "server deafen  ·  also `deaf`"), ("undf @user", "undeafen  ·  also `undeaf`"),
+        ("mute here", "everyone in your VC  ·  `unmute` `df` `undf here`"), ("mute @a @b", "several people at once"),
+        ("drag @user", "pull into your VC  ·  add #vc to pick"), ("vckick @user", "disconnect from VC")]),
+    "music": ("cza_music", "🎵", "Music", "play, skip, queue, volume", [
+        ("play song name", "play, or add to the queue"), ("join  ·  leave", "bot joins / leaves"),
+        ("skip  ·  previous", "next / last song"), ("pause  ·  resume  ·  stop", "playback"),
+        ("loop  ·  autoplay", "repeat / auto next song"), ("queue  ·  np", "queue / now playing"),
+        ("volume 50", "set the volume"), ("shuffle  ·  clearqueue", "mix / empty the queue"),
+        ("remove 3", "remove song number 3"), ("247", "stay in VC 24/7"), ("radio name", "play a radio station")]),
+    "fun": ("cz_smile", "😂", "Fun", "hugs, roast, ship, 8ball", [
+        ("hug @user", "also slap · kiss · pat · bonk · poke"), ("cry  ·  dance  ·  blush", "just the word  ·  laugh · wink"),
+        ("roast @user", "roast someone"), ("ship @a @b", "love match"), ("8ball question", "ask the magic ball"),
+        ("meme  ·  joke", "something random"), ("truth  ·  dare", "truth or dare"), ("flip  ·  roll", "coin / dice")]),
+    "info": ("cz_info", "ℹ️", "Info", "ping, help, avatar, rank", [
+        ("ping", "bot speed"), ("help", "the full command menu"), ("avatar @user", "profile picture"),
+        ("userinfo @user", "about a member"), ("rank @user", "level card"), ("lb", "level leaderboard"),
+        ("invites @user", "invite count"), ("serverstats", "server stats")]),
+    "setup": ("cza_security", "🛡️", "Security & Panels", "whitelist, antibot, settings", [
+        ("whitelist @user", "trusted members"), ("antibot on/off", "block bots joining"),
+        ("antispam on/off", "spam guard"), ("security", "Security Center"), ("antiraid  ·  antinuke", "status"),
+        ("automod", "AutoMod panel"), ("logs", "server logs setup"), ("announce", "post an announcement"),
+        ("tickets  ·  selfroles", "panels"), ("tempvoice", "temp voice panel"), ("counters", "stats channels"),
+        ("verification", "verification setup")]),
+}
+
+
+class QuickPanel(discord.ui.LayoutView):
+    def __init__(self, guild, user_id, page="home"):
+        super().__init__(timeout=600)
+        self.guild, self.user_id, self.page = guild, user_id, page
+        self.build()
+
+    def build(self):
+        self.clear_items()
+        box = discord.ui.Container(accent_colour=ui.accent(self.guild) if hasattr(ui, "accent") else ui.BLUE)
+        on = enabled(self.guild.id)
+        head = discord.ui.TextDisplay(f"## {ui.icon('cza_spark', '⚡')}  {ui.fancy('QUICK COMMANDS')}\n"
+                                      f"-# {ui.tiny('type them in chat, no slash needed')}")
+        if _bot and _bot.user:
+            box.add_item(discord.ui.Section(head, accessory=discord.ui.Thumbnail(_bot.user.display_avatar.url)))
+        else:
+            box.add_item(head)
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        if self.page == "home":
+            blocks = [f"> {ui.icon(i, f)}  **{title}**  ·  `{len(cmds)}`\n> -# {short}"
+                      for i, f, title, short, cmds in QUICK_SECTIONS.values()]
+            box.add_item(discord.ui.TextDisplay("\n> \n".join(blocks)))
+        else:
+            i, f, title, short, cmds = QUICK_SECTIONS[self.page]
+            box.add_item(discord.ui.TextDisplay(f"### {ui.icon(i, f)}  {ui.fancy(title)}"))
+            box.add_item(discord.ui.TextDisplay("\n".join(f"`{c}`  ›  {d}" for c, d in cmds)))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        menu = discord.ui.Select(placeholder="Open a section", options=[
+            discord.SelectOption(label="Home", value="home", emoji=ui.emoji("cza_home", "👑"), default=self.page == "home")] + [
+            discord.SelectOption(label=t, value=k, description=sh, emoji=ui.emoji(i, f), default=self.page == k)
+            for k, (i, f, t, sh, _) in QUICK_SECTIONS.items()])
+        menu.callback = self.open
+        box.add_item(discord.ui.ActionRow(menu))
+        state = f"{ui.icon('cz_on', '🟢')} **On** here" if on else f"{ui.icon('cz_off', '🔴')} **Off** here"
+        box.add_item(discord.ui.TextDisplay(f"-# {state}  ·  owner & admins only  ·  owner: `quick off` / `quick on`"))
+        self.add_item(box)
+
+    async def interaction_check(self, inter):
+        if inter.user.id != self.user_id:
+            await inter.response.send_message(embed=ui.error_card("Type `quick` to open your own menu."), ephemeral=True)
+            return False
+        return True
+
+    async def open(self, inter):
+        self.page = inter.data["values"][0]
+        self.build()
+        await inter.response.edit_message(view=self)
+
+
 async def on_message(message):
     if message.guild is None or message.author.bot or not isinstance(message.author, discord.Member):
         return
@@ -206,7 +290,7 @@ async def on_message(message):
             _save()
         elif args:
             return
-        return await message.reply(embed=help_embed(guild), mention_author=False, allowed_mentions=NO_PINGS)
+        return await message.reply(view=QuickPanel(guild, author.id), mention_author=False, allowed_mentions=NO_PINGS)
     if not enabled(guild.id):
         return
     try:
