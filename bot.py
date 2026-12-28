@@ -1350,11 +1350,17 @@ async def send_audit_log(title, description, color=discord.Color.blue()):
     # The new /logs setup system replaces these old audit-zone logs once it is on in this server
     if getattr(bot, "_cz_logs_active", lambda guild_id: False)(GUILD_ID):
         return
+    if getattr(bot, "_cz_audit_gone", False):
+        return                                    # audit channel was deleted: stay quiet
     channel = bot.get_channel(AUDIT_CHANNEL_ID)
 
     if channel is None:
         try:
             channel = await bot.fetch_channel(AUDIT_CHANNEL_ID)
+        except discord.NotFound:
+            bot._cz_audit_gone = True
+            print("Audit channel was deleted: old audit logs are off (use /logs setup).")
+            return
         except discord.HTTPException as exc:
             print(f"Audit channel error: {exc}")
             return
@@ -1622,8 +1628,8 @@ async def on_voice_state_update(member, before, after):
             description = (
                 f"**Dragged By:** {dragged_by}\n"
                 f"**Dragged Member:** {member.mention}\n"
-                f"**From:** {before.channel.mention}\n"
-                f"**To:** {after.channel.mention}"
+                f"**From:** {getattr(before.channel, 'mention', '(deleted channel)')}\n"
+                f"**To:** {getattr(after.channel, 'mention', '(deleted channel)')}"
             )
 
             title = "🔀 Member Dragged"
