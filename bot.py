@@ -1332,6 +1332,12 @@ _sys.modules.pop("voicetest", None)
 import voicetest
 
 voicetest.setup_voicetest(bot, FFMPEG_PATH)
+if os.environ.get("DATA_DIR"):                      # on the host only (not when testing on the PC)
+    import uptime as _uptime
+    _uptime.setup(bot)
+_sys.modules.pop("counters", None)
+import counters
+counters.setup(bot)
 _sys.modules.pop("quickbridge", None)
 import quickbridge
 quickbridge.setup(bot)

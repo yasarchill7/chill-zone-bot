@@ -1818,6 +1818,83 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
                     "Wrong answer. Press **Verify** and try again."), ephemeral=True)
             await give_verified(inter, self.role)
 
+    def make_captcha():
+        """A 5-character picture code with noise (no look-alike letters)."""
+        from io import BytesIO
+        from PIL import Image, ImageDraw, ImageFont, ImageFilter
+        code = "".join(_random.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(5))
+        W, H = 320, 110
+        img = Image.new("RGB", (W, H), (14, 18, 40))
+        d = ImageDraw.Draw(img)
+        for _ in range(9):                                   # background lines
+            d.line([(_random.randint(0, W), _random.randint(0, H)), (_random.randint(0, W), _random.randint(0, H))],
+                   fill=(_random.randint(40, 90), _random.randint(60, 120), _random.randint(140, 220)), width=2)
+        font = None
+        for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf"):
+            try:
+                font = ImageFont.truetype(path, 54)
+                break
+            except OSError:
+                continue
+        font = font or ImageFont.load_default()
+        x = 22
+        for ch in code:
+            tile = Image.new("RGBA", (64, 80), (0, 0, 0, 0))
+            ImageDraw.Draw(tile).text((6, 4), ch, font=font,
+                                      fill=(_random.randint(120, 200), _random.randint(200, 255), 255))
+            tile = tile.rotate(_random.randint(-28, 28), resample=Image.BICUBIC, expand=False)
+            img.paste(tile, (x, _random.randint(6, 26)), tile)
+            x += 56
+        for _ in range(350):                                 # dots
+            d.point((_random.randint(0, W - 1), _random.randint(0, H - 1)),
+                    fill=(_random.randint(80, 255), _random.randint(80, 255), _random.randint(80, 255)))
+        d.arc([(-40, 20), (W + 40, H + 60)], 200, 340, fill=(120, 200, 255), width=3)
+        img = img.filter(ImageFilter.SMOOTH)
+        buf = BytesIO()
+        img.save(buf, "PNG")
+        buf.seek(0)
+        return code, buf
+
+    _captcha_tries = {}
+
+    class CaptchaModal(discord.ui.Modal):
+        def __init__(self, role, code):
+            super().__init__(title="Type the code", timeout=300)
+            self.role, self.code = role, code
+            self.box = discord.ui.TextInput(min_length=5, max_length=5, placeholder="5 letters/numbers from the picture")
+            self.add_item(discord.ui.Label(text="Code from the picture", description="Not case sensitive",
+                                           component=self.box))
+
+        async def on_submit(self, inter):
+            if (self.box.value or "").strip().upper().replace("0", "O") != self.code.replace("0", "O"):
+                key = (inter.guild.id, inter.user.id)
+                _captcha_tries[key] = _captcha_tries.get(key, 0) + 1
+                return await inter.response.send_message(embed=ui.error_card(
+                    "Wrong code. Press **Verify** again for a new picture."), ephemeral=True)
+            _captcha_tries.pop((inter.guild.id, inter.user.id), None)
+            await give_verified(inter, self.role)
+
+    class CaptchaAnswer(discord.ui.View):
+        def __init__(self, role, code, user_id):
+            super().__init__(timeout=300)
+            self.role, self.code, self.user_id = role, code, user_id
+
+        @discord.ui.button(label="Enter code", style=discord.ButtonStyle.success, emoji="⌨️")
+        async def enter(self, inter, button):
+            await inter.response.send_modal(CaptchaModal(self.role, self.code))
+
+    async def send_captcha(inter, role):
+        key = (inter.guild.id, inter.user.id)
+        if _captcha_tries.get(key, 0) >= 5:
+            return await inter.response.send_message(embed=ui.error_card(
+                "Too many wrong codes. Please wait a bit or ask a moderator."), ephemeral=True)
+        code, buf = await asyncio.to_thread(make_captcha)
+        e = discord.Embed(description=f"{ui.icon('cz_shield', '🛡️')}  **{ui.fancy('Captcha')}**\n"
+                                      "Read the code in the picture, then press **Enter code**.", color=ui.BLUE)
+        e.set_image(url="attachment://captcha.png")
+        await inter.response.send_message(embed=e, file=discord.File(buf, "captcha.png"),
+                                          view=CaptchaAnswer(role, code, inter.user.id), ephemeral=True)
+
     async def give_verified(inter, role):
         try:
             await inter.user.add_roles(role, reason="CHILL ZONE Verification")
@@ -1844,6 +1921,8 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
             if role in inter.user.roles:
                 return await inter.response.send_message(embed=ui.done_card("cz_ok", "✅", "Already Verified", [
                     "-# You're all set"], inter.user, ui.GREEN), ephemeral=True)
+            if v.get("captcha"):
+                return await send_captcha(inter, role)
             if v.get("math"):
                 return await inter.response.send_modal(VerifyMath(role))
             await give_verified(inter, role)
@@ -3097,6 +3176,10 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
                     "-# They answer a small sum like 4 + 7 too  ·  stops simple bots")),
                     accessory=toggle(v.get("math", False), self.verify_math)))
                 box.add_item(space())
+                box.add_item(discord.ui.Section(T(item("cz_shield", "🖼️", "Picture captcha",
+                    "-# They read a 5-letter code from a picture  ·  strongest, stops raid bots")),
+                    accessory=toggle(v.get("captcha", False), self.verify_captcha)))
+                box.add_item(space())
                 box.add_item(discord.ui.Section(T(item("cz_mail", "📨", "Verify message",
                     f"-# Post the Verify button {f'in {ch.mention}' if ch else 'after Auto setup'}")),
                     accessory=make_button("Post", discord.ButtonStyle.secondary, self.verify_post,
@@ -3227,6 +3310,12 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
         async def verify_math(self, inter):
             v = C(inter.guild).setdefault("verify", {})
             v["math"] = not v.get("math", False)
+            save()
+            await self.redraw(inter)
+
+        async def verify_captcha(self, inter):
+            v = C(inter.guild).setdefault("verify", {})
+            v["captcha"] = not v.get("captcha", False)
             save()
             await self.redraw(inter)
 
@@ -4090,6 +4179,26 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
         panel.message = sent if isinstance(sent, discord.Message) else await inter.original_response()
 
     bot.tree.add_command(security_g)
+
+    verification_g = app_commands.Group(name="verification", description="Member verification: button, math or picture captcha",
+                                        guild_only=True, default_permissions=discord.Permissions(manage_guild=True))
+
+    @verification_g.command(name="setup", description="Turn verification on/off and pick button, math or picture captcha")
+    async def verification_setup(inter: discord.Interaction):
+        if not can_manage(inter.user, inter.guild):
+            return await inter.response.send_message(embed=ui.error_card("You need Manage Server to use this."),
+                                                     ephemeral=True)
+        if security_lock(inter.guild, inter.user):
+            return await inter.response.send_message(embed=ui.error_card(
+                "Admin Guard is on: only the server owner and whitelisted members can change verification."),
+                ephemeral=True)
+        panel = SecurityPanel(inter.guild)
+        panel.page = "verify"
+        panel.build()
+        sent = await inter.response.send_message(view=panel, allowed_mentions=NO_PINGS)
+        panel.message = sent if isinstance(sent, discord.Message) else await inter.original_response()
+
+    bot.tree.add_command(verification_g)
 
     print("SECURITY COMMAND REGISTERED:", [
         cmd.name for cmd in bot.tree.get_commands()

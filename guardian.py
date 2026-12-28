@@ -624,6 +624,11 @@ async def restore_data(message):
         "-# Restarting in 3 seconds to load them…"], ui.GREEN))
     print(f"[guardian] data restored from DM by {message.author}: {len(done)} files, restarting")
     await asyncio.sleep(3)
+    try:
+        import uptime
+        uptime.mark_stop("Data restore from your DM (restoredata)")
+    except Exception:
+        pass
     os._exit(1)                                   # the host restarts the bot with the restored files
 
 

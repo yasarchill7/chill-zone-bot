@@ -101,6 +101,8 @@ _add("bumpsetup", ("bump", "setup"), "exact")
 _add("servertools tools", ("servertools",), "exact")
 _add("musicsettings", ("music", "settings"), "exact")
 _add("birthdays", ("birthday", "list"), "exact")
+_add("verification verify", ("verification", "setup"), "exact")
+_add("counters statschannels", ("counters", "setup"), "exact")
 
 
 # --------------------------------------------------------------------------- interaction stand-in

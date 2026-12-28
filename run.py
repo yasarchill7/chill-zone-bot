@@ -115,4 +115,12 @@ if __name__ == "__main__":
         print(f"[voice] PyNaCl {nacl.__version__}")
     except Exception as exc:
         print(f"[voice] PyNaCl NOT available: {exc}")
-    asyncio.run(main())
+    import uptime
+    uptime.install_early()
+    try:
+        asyncio.run(main())
+    except (SystemExit, KeyboardInterrupt):
+        raise
+    except BaseException as exc:
+        uptime.record_error(f"{type(exc).__name__}: {exc}")
+        raise
