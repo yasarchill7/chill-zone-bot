@@ -535,7 +535,7 @@ def _stats_leaderboard(guild, user):
     if not counts:
         return card("Music Leaderboard", "-# No song requests yet. Use `/play` to get on the board!",
                     icon_name="cz_crown", fallback="🏆")
-    medals = ["🥇", "🥈", "🥉"]
+    medals = [_icon("cz_gold", "🥇"), _icon("cz_silver", "🥈"), _icon("cz_bronze", "🥉")]
     top = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:10]
     lines = [f"{medals[i] if i < 3 else f'`{i + 1}.`'}  <@{user_id}>  ›  **{count}** song{'s' if count != 1 else ''}"
              for i, (user_id, count) in enumerate(top)]
@@ -1465,7 +1465,7 @@ async def leaderboard(interaction: discord.Interaction):
             f"-# Counting since <t:{int(since)}:D>", icon_name="cz_crown", fallback="🏆"), ephemeral=True)
         return
     best = ranked[0][1]
-    medals = ["🥇", "🥈", "🥉"]
+    medals = [_icon("cz_gold", "🥇"), _icon("cz_silver", "🥈"), _icon("cz_bronze", "🥉")]
     lines = []
     for i, (uid, secs) in enumerate(ranked[:10]):
         place = medals[i] if i < 3 else f"`{i + 1:>2}.`"

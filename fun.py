@@ -28,7 +28,10 @@ import aiohttp
 import discord
 from discord import app_commands
 
-import cz_ui as ui
+import cz_ui
+import fun_neon
+
+ui = fun_neon.UI()          # same as cz_ui, but every card it builds comes out neon
 
 DATA_FILE = "fun.json"
 NO_PINGS = discord.AllowedMentions.none()
@@ -93,7 +96,7 @@ def title(icon_name, fallback, text):
 
 
 def make_embed(lines, colour=PURPLE, foot="Fun & Games"):
-    e = discord.Embed(description="\n".join(l for l in lines if l is not None)[:4000], color=colour)
+    e = fun_neon.NeonEmbed(description="\n".join(l for l in lines if l is not None)[:4000], color=colour)
     return ui.footer(e, f"CHILL ZONE  •  {foot}")
 
 
@@ -158,21 +161,21 @@ class Invite(discord.ui.View):
         self.stop()
         await self.start(inter)
 
-    @discord.ui.button(label="Decline", style=discord.ButtonStyle.secondary, emoji="✖️")
+    @discord.ui.button(label="Decline", style=discord.ButtonStyle.danger, emoji="❌")
     async def decline(self, inter, button):
         if inter.user.id not in (self.guest.id, self.host.id):
             return await fail(inter, "This invite isn't for you.")
         self.stop()
         who = "cancelled" if inter.user.id == self.host.id else "declined"
-        await inter.response.edit_message(embed=make_embed([title("cz_error", "✖️", self.game_name),
-                                                            f"-# {inter.user.display_name} {who} the game."], ui.RED),
+        await inter.response.edit_message(content=None, embed=make_embed([title("cz_x", "❌", self.game_name), "",
+                                                            f"{ui.icon('cz_x', '❌')}  **{inter.user.display_name}** {who} the game"], ui.RED),
                                           view=None)
 
     async def on_timeout(self):
         if self.message:
             try:
-                await self.message.edit(embed=make_embed([title("cz_timer", "⏰", self.game_name),
-                                                          f"-# {self.guest.display_name} didn't answer in time."], ui.RED),
+                await self.message.edit(content=None, embed=make_embed([title("cz_timer", "⏰", self.game_name), "",
+                                                          f"{ui.icon('cz_timer', '⏰')}  **{self.guest.display_name}** didn't answer in time"], ui.RED),
                                         view=None)
             except discord.HTTPException:
                 pass
@@ -185,9 +188,11 @@ async def challenge(inter, opponent, game_name, icon, start):
     view = Invite(inter.user, opponent, game_name, start)
     await inter.response.send_message(
         content=opponent.mention,
-        embed=make_embed([title(icon[0], icon[1], game_name), "",
-                          f"**{inter.user.display_name}** challenges **{opponent.display_name}**!",
-                          f"-# {opponent.display_name}, press Accept within 60 seconds"]),
+        embed=make_embed([title(icon[0], icon[1], game_name), "-# New challenge", "",
+                          f"{ui.icon('cz_sword', '⚔️')}  **Challenger**  ›  {inter.user.mention}",
+                          f"{ui.icon('cz_target', '🎯')}  **Opponent**  ›  {opponent.mention}",
+                          f"{ui.icon('cz_timer', '⏰')}  **Answer within**  ›  60 seconds", "",
+                          f"-# {opponent.display_name}, press Accept to play"]),
         view=view, allowed_mentions=discord.AllowedMentions(users=[opponent]))
     view.message = await inter.original_response()
 
@@ -389,7 +394,7 @@ class ConnectFour(discord.ui.View):
         for r in range(ROWS):
             rows.append("".join("🟢" if self.win_cells and (r, c) in self.win_cells else DISC[self.board[r][c]]
                                 for c in range(COLS)))
-        return "\n".join(rows) + "\n" + "".join(NUMS[i * 3:i * 3 + 3] for i in range(COLS))
+        return "\n".join(rows)
 
     def embed(self, status):
         p1, p2 = self.players
@@ -481,7 +486,7 @@ class RockPaperScissors(discord.ui.View):
             self.picks[inter.user.id] = key
             if len(self.picks) < 2:
                 await inter.response.edit_message(embed=self.embed("-# Picks are secret until both choose"), view=self)
-                return await inter.followup.send(f"You picked {RPS[key][0]} **{RPS[key][1]}** 🤫", ephemeral=True)
+                return await inter.followup.send(fun_neon.neon(f"You picked {RPS[key][0]} **{RPS[key][1]}** 🤫"), ephemeral=True)
             self.done = True
             self.stop()
             p1, p2 = self.players
@@ -567,7 +572,7 @@ class TriviaView(discord.ui.View):
             if inter.user.id in self.answers:
                 return await fail(inter, "You already answered.")
             self.answers[inter.user.id] = (i, time.monotonic())
-            await inter.response.send_message(f"Locked in **{LETTERS[i]}** 🔒", ephemeral=True)
+            await inter.response.send_message(fun_neon.neon(f"Locked in **{LETTERS[i]}** 🔒"), ephemeral=True)
         return callback
 
 
@@ -764,7 +769,7 @@ class Scramble(WordGame):
             return await self.finish(inter)
         self.wrong += 1
         await inter.response.edit_message(embed=self.embed(), view=self)
-        await inter.followup.send(f"❌ **{text[:20]}** isn't it. Try again!", ephemeral=True)
+        await inter.followup.send(fun_neon.neon(f"❌ **{text[:20]}** isn't it. Try again!"), ephemeral=True)
 
 
 # ================================================================ HANGMAN =====
@@ -881,7 +886,7 @@ async def run_typerace(inter):
     wpm = round(len(sentence.split()) / (secs / 60))
     pts = add_points(inter.guild.id, msg.author.id, 15)
     try:
-        await msg.add_reaction("🏆")
+        await msg.add_reaction(fun_neon.emoji_for("🏆"))
     except discord.HTTPException:
         pass
     await inter.channel.send(embed=make_embed([title("cz_crown", "🏆", "Type Race Winner"), "",
@@ -959,7 +964,7 @@ class WyrView(discord.ui.View):
 
 
 # ========================================================= MEMORY MATCH =====
-MEMORY_EMOJI = ["🍎", "🍕", "🎧", "🚀", "🐶", "⚽", "🌸", "💎", "🎲", "🍦", "🦋", "🔥", "🌙", "🎸", "🍩", "🐼"]
+MEMORY_EMOJI = ["🔥", "⭐", "🎲", "🎧", "🎁", "💍", "🌹", "🍒", "👑", "⚡", "🪙", "🎯", "🏆", "🎮", "❤️", "💎"]
 
 
 class MemoryMatch(discord.ui.View):
@@ -1254,7 +1259,7 @@ class QuizRound(discord.ui.View):
             if inter.user.id in self.answers:
                 return await fail(inter, "You already answered.")
             self.answers[inter.user.id] = (i, time.monotonic())
-            await inter.response.send_message(f"Locked in **{LETTERS[i]}** 🔒", ephemeral=True)
+            await inter.response.send_message(fun_neon.neon(f"Locked in **{LETTERS[i]}** 🔒"), ephemeral=True)
             if all(p.id in self.answers for p in self.players if not p.bot):
                 self.all_in.set()
         return callback
@@ -1380,10 +1385,10 @@ async def run_word_chain(inter):
                    "isn't in my dictionary" if words and w not in words else None)
         try:
             if problem:
-                await msg.add_reaction("❌")
-                await msg.reply(f"**{w}** {problem}. Still need **{letter.upper()}**…", mention_author=False, delete_after=6)
+                await msg.add_reaction(fun_neon.emoji_for("❌"))
+                await msg.reply(fun_neon.neon(f"**{w}** {problem}. Still need **{letter.upper()}**…"), mention_author=False, delete_after=6)
                 continue
-            await msg.add_reaction("✅")
+            await msg.add_reaction(fun_neon.emoji_for("✅"))
         except discord.HTTPException:
             pass
         used.add(w)
@@ -1878,9 +1883,9 @@ class ReactionView(discord.ui.View):
             return await inter.response.defer()
         if self.go_time is None:
             self.early.add(inter.user.id)
-            return await inter.response.send_message("🚫 Too early! You're out of this round.", ephemeral=True)
+            return await inter.response.send_message(fun_neon.neon("🚫 Too early! You're out of this round."), ephemeral=True)
         if inter.user.id in self.early:
-            return await inter.response.send_message("🚫 You jumped the gun this round.", ephemeral=True)
+            return await inter.response.send_message(fun_neon.neon("🚫 You jumped the gun this round."), ephemeral=True)
         self.winner = (inter.user, (time.monotonic() - self.go_time) * 1000)
         self.stop()
         self.button.disabled, self.button.label, self.button.emoji = True, "Done", "🏁"
@@ -2192,7 +2197,7 @@ async def f_mostlikely(inter: discord.Interaction):
     await inter.response.send_message(embed=view.embed(), view=view)
 
 
-@fun_g.command(name="roast", description="A friendly roast 🔥 (all in good fun)")
+@fun_g.command(name="roast", description="A friendly roast (all in good fun)")
 @app_commands.describe(member="Who to roast")
 async def f_roast(inter: discord.Interaction, member: discord.Member):
     if member.id == _bot.user.id:
@@ -2203,7 +2208,7 @@ async def f_roast(inter: discord.Interaction, member: discord.Member):
         allowed_mentions=discord.AllowedMentions(users=[member]))
 
 
-@fun_g.command(name="fortune", description="Open a fortune cookie 🥠")
+@fun_g.command(name="fortune", description="Open a fortune cookie")
 async def f_fortune(inter: discord.Interaction):
     await inter.response.send_message(embed=make_embed([title("cz_spark", "🥠", "Fortune Cookie"), "",
         f"### {random.choice(FORTUNES)}", f"-# for **{inter.user.display_name}**"], GOLD))
@@ -2232,7 +2237,7 @@ async def f_dice(inter: discord.Interaction, count: app_commands.Range[int, 1, 6
                                                         f"-# {count}d{sides}  ·  total **{sum(rolls)}**"], GOLD))
 
 
-@fun_g.command(name="ship", description="How well do two people match? 💞")
+@fun_g.command(name="ship", description="How well do two people match?")
 @app_commands.describe(first="First person", second="Second person (default: you)")
 async def f_ship(inter: discord.Interaction, first: discord.Member, second: Optional[discord.Member] = None):
     second = second or inter.user
@@ -2323,7 +2328,7 @@ class Proposal(discord.ui.View):
         super().__init__(timeout=300)
         self.guild_id, self.asker, self.target, self.kind, self.message = guild_id, asker, target, kind, None
 
-    @discord.ui.button(label="Yes!", style=discord.ButtonStyle.success, emoji="💖")
+    @discord.ui.button(label="Accept", style=discord.ButtonStyle.success, emoji="💖")
     async def yes(self, inter, button):
         if inter.user.id != self.target.id:
             return await fail(inter, f"Only {self.target.display_name} can answer 👀")
@@ -2345,7 +2350,7 @@ class Proposal(discord.ui.View):
                      "They're officially together now 🥰 Take them on a date with `/love date`!"]
         await inter.response.edit_message(content=None, embed=make_embed(lines, PINK), view=None)
 
-    @discord.ui.button(label="No", style=discord.ButtonStyle.secondary, emoji="💔")
+    @discord.ui.button(label="Decline", style=discord.ButtonStyle.danger, emoji="💔")
     async def no(self, inter, button):
         if inter.user.id != self.target.id:
             return await fail(inter, f"Only {self.target.display_name} can answer 👀")
@@ -2381,34 +2386,36 @@ async def ask(inter, member, kind):
             return await fail(inter, f"{member.display_name} is already taken 💔")
     view = Proposal(inter.guild.id, inter.user, member, kind)
     if kind == "married":
-        lines = [title("cz_crown", "💍", "Marriage Proposal"), "",
-                 f"**{inter.user.display_name}** gets down on one knee… 🧎💍",
-                 f"### {member.display_name}, will you marry me?", "-# Answer within 5 minutes"]
+        lines = [title("cz_ring", "💍", "Marriage Proposal"), "",
+                 f"{ui.icon('cz_ring', '💍')}  {inter.user.mention} gets down on one knee…",
+                 f"### {member.display_name}, will you marry me?", "",
+                 f"{ui.icon('cz_timer', '⏰')}  **Answer within**  ›  5 minutes"]
     else:
-        lines = [title("cz_like", "💌", "Love Proposal"), "",
-                 f"**{inter.user.display_name}** has something to say… 🌹",
-                 f"### {member.display_name}, will you be mine? 💕", "-# Answer within 5 minutes"]
+        lines = [title("cz_heart", "💌", "Love Proposal"), "",
+                 f"{ui.icon('cz_rose', '🌹')}  {inter.user.mention} has something to say…",
+                 f"### {member.display_name}, will you be mine?", "",
+                 f"{ui.icon('cz_timer', '⏰')}  **Answer within**  ›  5 minutes"]
     await inter.response.send_message(content=member.mention, embed=make_embed(lines, PINK), view=view,
                                       allowed_mentions=discord.AllowedMentions(users=[member]))
     view.message = await inter.original_response()
 
 
-love_g = app_commands.Group(name="love", description="Love, dating and marriage 💞", guild_only=True)
+love_g = app_commands.Group(name="love", description="Love, dating and marriage", guild_only=True)
 
 
-@love_g.command(name="propose", description="Ask someone to be your love 💌")
+@love_g.command(name="propose", description="Ask someone to be your love")
 @app_commands.describe(member="Who you love")
 async def l_propose(inter: discord.Interaction, member: discord.Member):
     await ask(inter, member, "dating")
 
 
-@love_g.command(name="marry", description="Ask someone to marry you 💍")
+@love_g.command(name="marry", description="Ask someone to marry you")
 @app_commands.describe(member="Who you want to marry")
 async def l_marry(inter: discord.Interaction, member: discord.Member):
     await ask(inter, member, "married")
 
 
-@love_g.command(name="divorce", description="End your marriage 💔")
+@love_g.command(name="divorce", description="End your marriage")
 async def l_divorce(inter: discord.Interaction):
     mine = rel(inter.guild.id, inter.user.id)
     if not mine or mine["type"] != "married":
@@ -2419,7 +2426,7 @@ async def l_divorce(inter: discord.Interaction):
         f"-# Married for {nice_since(mine['since'])}"], ui.RED), allowed_mentions=NO_PINGS)
 
 
-@love_g.command(name="breakup", description="Break up with your partner 💔")
+@love_g.command(name="breakup", description="Break up with your partner")
 async def l_breakup(inter: discord.Interaction):
     mine = rel(inter.guild.id, inter.user.id)
     if not mine or mine["type"] != "dating":
@@ -2435,7 +2442,7 @@ def nice_since(ts):
     return f"{days} day{'s' if days != 1 else ''}" if days else "less than a day"
 
 
-@love_g.command(name="date", description="Take your partner on a date 🌹")
+@love_g.command(name="date", description="Take your partner on a date")
 async def l_date(inter: discord.Interaction):
     mine = rel(inter.guild.id, inter.user.id)
     if not mine:
@@ -2458,7 +2465,7 @@ async def l_date(inter: discord.Interaction):
     await inter.response.send_message(embed=e, allowed_mentions=NO_PINGS)
 
 
-@love_g.command(name="crush", description="Tell me your secret crush 🤫 (if they like you too, I'll tell you both)")
+@love_g.command(name="crush", description="Tell me your secret crush (if they like you too, I'll tell you both)")
 @app_commands.describe(member="Your crush (only you see this)")
 async def l_crush(inter: discord.Interaction, member: discord.Member):
     if member.bot or member.id == inter.user.id:
@@ -2470,7 +2477,7 @@ async def l_crush(inter: discord.Interaction, member: discord.Member):
         crushes.pop(str(member.id), None)
         crushes.pop(str(inter.user.id), None)
         _save()
-        await inter.response.send_message("💘 It's mutual! I'm telling both of you 👀", ephemeral=True)
+        await inter.response.send_message(fun_neon.neon("💘 It's mutual! I'm telling both of you 👀"), ephemeral=True)
         return await inter.channel.send(content=f"{inter.user.mention} {member.mention}", embed=make_embed([
             title("cz_like", "💘", "It's a Match"), "", f"## {inter.user.display_name}  💞  {member.display_name}",
             "You both have a secret crush on each other! 🥰", "-# Maybe it's time for `/love propose` 💌"], PINK),
@@ -2480,7 +2487,7 @@ async def l_crush(inter: discord.Interaction, member: discord.Member):
         ephemeral=True)
 
 
-@love_g.command(name="flirt", description="Send someone a cheesy pickup line 😏")
+@love_g.command(name="flirt", description="Send someone a cheesy pickup line")
 @app_commands.describe(member="Who to flirt with")
 async def l_flirt(inter: discord.Interaction, member: discord.Member):
     await inter.response.send_message(content=member.mention, embed=make_embed([title("cz_like", "😏", "Flirt"), "",
@@ -2488,7 +2495,7 @@ async def l_flirt(inter: discord.Interaction, member: discord.Member):
         allowed_mentions=discord.AllowedMentions(users=[member]))
 
 
-@love_g.command(name="compliment", description="Say something nice to someone 💖")
+@love_g.command(name="compliment", description="Say something nice to someone")
 @app_commands.describe(member="Who to compliment")
 async def l_compliment(inter: discord.Interaction, member: discord.Member):
     await inter.response.send_message(content=member.mention, embed=make_embed([title("cz_like", "💖", "Compliment"), "",
@@ -2496,7 +2503,7 @@ async def l_compliment(inter: discord.Interaction, member: discord.Member):
         allowed_mentions=discord.AllowedMentions(users=[member]))
 
 
-@love_g.command(name="gift", description="Give someone a virtual gift 🎁")
+@love_g.command(name="gift", description="Give someone a virtual gift")
 @app_commands.describe(member="Who gets the gift")
 async def l_gift(inter: discord.Interaction, member: discord.Member):
     name, emo = random.choice(GIFTS)
@@ -2509,7 +2516,7 @@ async def l_gift(inter: discord.Interaction, member: discord.Member):
         allowed_mentions=discord.AllowedMentions(users=[member]))
 
 
-@love_g.command(name="anniversary", description="How long you and your partner have been together 💞")
+@love_g.command(name="anniversary", description="How long you and your partner have been together")
 async def l_anniversary(inter: discord.Interaction):
     mine = rel(inter.guild.id, inter.user.id)
     if not mine:
@@ -2603,7 +2610,7 @@ def _register(group, kinds):
                 await do_action(inter, k, member)
             return cb
         cb = app_commands.describe(member="Who" if needs else "Who (optional)")(make(kind))
-        group.add_command(app_commands.Command(name=kind, description=f"{emo} {desc}"[:100], callback=cb))
+        group.add_command(app_commands.Command(name=kind, description=desc[:100], callback=cb))
 
 
 act_g = app_commands.Group(name="act", description="Hug, pat, slap, high-five and more, with GIFs", guild_only=True)
@@ -2651,9 +2658,9 @@ async def fetch_meme(guild_id):
 
 
 def meme_embed(meme):
-    e = discord.Embed(description=f"### {meme.get('title', '')[:240]}", color=GOLD)
+    e = fun_neon.NeonEmbed(description=f"### {meme.get('title', '')[:240]}", color=GOLD)
     e.set_image(url=meme["url"])
-    return ui.footer(e, f"r/{meme.get('subreddit', '?')}  ·  👍 {meme.get('ups', 0):,}  ·  CHILL ZONE Memes")
+    return ui.footer(e, f"r/{meme.get('subreddit', '?')}  ·  {meme.get('ups', 0):,} upvotes  ·  CHILL ZONE Memes")
 
 
 def meme_buttons(meme, guild_id):
@@ -2701,7 +2708,7 @@ class SubsModal(discord.ui.Modal):
         self.panel = panel
         self.box = discord.ui.TextInput(default=", ".join(meme_cfg(panel.guild.id)["subs"]), max_length=200,
                                         placeholder="TamilMemes, Chennai")
-        self.add_item(discord.ui.Label(text="Subreddits", description="Comma separated  ·  only safe-for-work memes are posted",
+        self.add_item(discord.ui.Label(text="Subreddits", description="Comma separated · only safe-for-work memes are posted",
                                        component=self.box))
 
     async def on_submit(self, inter):
@@ -2742,17 +2749,18 @@ class MemePanel(discord.ui.LayoutView):
                                 emoji=ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))
         tog.callback = self.flip
         box.add_item(discord.ui.Section(discord.ui.TextDisplay(
-            f"## {ui.icon('cz_smile', '😂')}  {ui.fancy('AUTO MEMES')}\n-# {ui.tiny('fresh tamil memes posted on a timer')}"),
+            f"## {ui.icon('cz_smile', '😂')}  {ui.fancy('AUTO MEMES')}\n-# Fresh Tamil memes on a timer"),
             accessory=tog))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
-        box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Channel')}**\n-# Memes are posted here"))
+        chan = self.guild.get_channel(m.get("channel") or 0)
+        box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_hash', '#️⃣')}  **Channel**  ›  {chan.mention if chan else 'not set'}"))
         ch = discord.ui.ChannelSelect(placeholder="Pick the meme channel…", min_values=0, max_values=1,
                                       channel_types=[discord.ChannelType.text],
                                       default_values=[discord.Object(id=m["channel"])] if m.get("channel") else [])
         ch.callback = self.set_channel
         box.add_item(discord.ui.ActionRow(ch))
-        box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_timer', '⏰')}  **{ui.fancy('How often')}**\n"
-                                            f"-# One meme every **{every_text(m['every'])}**"))
+        box.add_item(discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.small))
+        box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_timer', '⏰')}  **Every**  ›  {every_text(m['every'])}"))
         sel = discord.ui.Select(placeholder="Post a meme every…", options=[
             discord.SelectOption(label=f"Every {every_text(n)}", value=str(n), default=n == m["every"], emoji="⏰")
             for n in INTERVALS])
@@ -2761,10 +2769,10 @@ class MemePanel(discord.ui.LayoutView):
         edit = discord.ui.Button(label="Edit", style=discord.ButtonStyle.secondary, emoji=ui.emoji("cz_pencil", "✏️"))
         edit.callback = self.edit_subs
         box.add_item(discord.ui.Section(discord.ui.TextDisplay(
-            f"{ui.icon('cz_link', '🔗')}  **{ui.fancy('Sources')}**\n-# " + "  ·  ".join(f"r/{s}" for s in m["subs"])),
+            f"{ui.icon('cz_link', '🔗')}  **Sources**  ›  " + "  ·  ".join(f"r/{s}" for s in m["subs"])),
             accessory=edit))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
-        now = discord.ui.Button(label="Post one now", style=discord.ButtonStyle.primary, emoji="😂")
+        now = discord.ui.Button(label="Post one now", style=discord.ButtonStyle.primary, emoji=ui.emoji("cz_play", "▶️"))
         now.callback = self.post_now
         box.add_item(discord.ui.ActionRow(now))
         nxt = (f"next <t:{int(m['last'] + m['every'] * 60)}:R>" if on and m.get("last") else
@@ -2847,7 +2855,7 @@ async def meme_loop():
         await asyncio.sleep(60)
 
 
-@app_commands.command(name="meme", description="A fresh Tamil meme 😂 (admins: ⚙️ Auto-post sets a meme timer)")
+@app_commands.command(name="meme", description="A fresh Tamil meme (admins: Auto-post sets a meme timer)")
 @app_commands.guild_only()
 async def meme_cmd(inter: discord.Interaction):
     await inter.response.defer()
@@ -2855,6 +2863,9 @@ async def meme_cmd(inter: discord.Interaction):
     if meme is None:
         return await inter.followup.send(embed=ui.error_card("Couldn't get a meme right now. Try again in a bit."))
     await inter.followup.send(embed=meme_embed(meme), view=meme_buttons(meme, inter.guild.id))
+
+
+fun_neon.patch_views(globals())      # every game, love and meme panel gets neon buttons and text
 
 
 # ================================================================= setup =====

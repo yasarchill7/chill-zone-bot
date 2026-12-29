@@ -519,6 +519,200 @@ def _panic(d, c):             # siren light with !
 
 
 # name -> (shape, neon colour)
+# ---------- fun, love and games ----------
+def _trophy(d, c):
+    d.chord([136, 60, 376, 330], 0, 180, fill=c)
+    _rr(d, (136, 60, 376, 200), 10, c)
+    d.arc([70, 90, 190, 230], 90, 270, fill=c, width=26)
+    d.arc([322, 90, 442, 230], 270, 90, fill=c, width=26)
+    _rr(d, (230, 320, 282, 392), 8, c)
+    _rr(d, (160, 392, 352, 444), 16, c)
+
+
+def _medal(d, c):
+    d.polygon([(170, 50), (236, 50), (276, 210), (210, 210)], fill=c)
+    d.polygon([(342, 50), (276, 50), (236, 210), (302, 210)], fill=c)
+    d.ellipse([136, 200, 376, 440], fill=c)
+
+
+def _ring_o(d, c):            # tic tac toe O
+    d.ellipse([110, 110, 402, 402], outline=c, width=58)
+
+
+def _disc(d, c):              # board counter
+    d.ellipse([70, 70, 442, 442], fill=c)
+
+
+def _tile(d, c):              # board square
+    _rr(d, (84, 84, 428, 428), 60, c)
+
+
+def _dice(d, c):
+    _rr(d, (90, 90, 422, 422), 70, c)
+    hole = (0, 0, 0, 0)
+    for x, y in ((170, 170), (342, 342), (256, 256), (342, 170), (170, 342)):
+        d.ellipse([x - 34, y - 34, x + 34, y + 34], fill=hole)
+
+
+def _heartbreak(d, c):
+    _like(d, c)
+    _thick_line(d, [(262, 120), (226, 220), (290, 290), (240, 420)], (0, 0, 0, 0), 30)
+
+
+def _gem_ring(d, c):
+    d.ellipse([120, 190, 392, 462], outline=c, width=40)
+    d.polygon([(196, 120), (316, 120), (346, 160), (256, 236), (166, 160)], fill=c)
+
+
+def _gift(d, c):
+    _rr(d, (96, 220, 416, 448), 18, c)
+    _rr(d, (76, 160, 436, 230), 18, c)
+    hole = (0, 0, 0, 0)
+    d.rectangle([236, 160, 276, 448], fill=hole)
+    d.ellipse([150, 70, 256, 170], outline=c, width=28)
+    d.ellipse([256, 70, 362, 170], outline=c, width=28)
+
+
+def _star5(d, c):
+    pts = []
+    for i in range(10):
+        r = 200 if i % 2 == 0 else 84
+        t = math.radians(-90 + i * 36)
+        pts.append((256 + r * math.cos(t), 270 + r * math.sin(t)))
+    d.polygon(pts, fill=c)
+
+
+def _fire(d, c):
+    d.polygon([(256, 46), (330, 170), (392, 250), (412, 330), (256, 460), (100, 330), (130, 220), (190, 270), (200, 150)],
+              fill=c)
+    d.ellipse([100, 236, 412, 462], fill=c)
+    d.polygon([(256, 250), (316, 340), (256, 420), (196, 340)], fill=(255, 255, 255, 120))
+
+
+def _game(d, c):
+    _rr(d, (60, 160, 452, 360), 100, c)
+    hole = (0, 0, 0, 0)
+    _rr(d, (126, 244, 226, 276), 8, hole)
+    _rr(d, (160, 210, 192, 310), 8, hole)
+    d.ellipse([310, 210, 350, 250], fill=hole)
+    d.ellipse([350, 270, 390, 310], fill=hole)
+
+
+def _target(d, c):
+    d.ellipse([70, 70, 442, 442], outline=c, width=34)
+    d.ellipse([160, 160, 352, 352], outline=c, width=34)
+    d.ellipse([226, 226, 286, 286], fill=c)
+
+
+def _bolt(d, c):
+    d.polygon([(300, 50), (130, 290), (240, 290), (200, 462), (382, 210), (270, 210)], fill=c)
+
+
+def _coin(d, c):
+    d.ellipse([80, 80, 432, 432], outline=c, width=34)
+    d.ellipse([150, 150, 362, 362], fill=c)
+
+
+def _bomb(d, c):
+    d.ellipse([86, 150, 386, 450], fill=c)
+    d.line([(320, 170), (380, 100)], fill=c, width=34)
+    _star4(d, c, 404, 78, 60)
+
+
+def _flag(d, c):
+    _rr(d, (110, 60, 146, 460), 12, c)
+    d.polygon([(146, 70), (420, 150), (146, 250)], fill=c)
+
+
+def _question(d, c):
+    d.arc([140, 70, 372, 280], 180, 90, fill=c, width=50)
+    d.line([(256, 262), (256, 330)], fill=c, width=50)
+    d.ellipse([226, 370, 286, 430], fill=c)
+
+
+def _rose(d, c):
+    d.ellipse([150, 60, 362, 272], fill=c)
+    d.line([(256, 250), (256, 460)], fill=c, width=26)
+    d.ellipse([150, 300, 256, 360], fill=c)
+    d.ellipse([256, 340, 362, 400], fill=c)
+
+
+def _arrow(d, c, ang):
+    pts = [(256, 70), (420, 250), (310, 250), (310, 440), (202, 440), (202, 250), (92, 250)]
+    t = math.radians(ang)
+    rot = [(256 + (x - 256) * math.cos(t) - (y - 256) * math.sin(t),
+            256 + (x - 256) * math.sin(t) + (y - 256) * math.cos(t)) for x, y in pts]
+    d.polygon(rot, fill=c)
+
+
+def _boom(d, c):
+    pts = []
+    for i in range(16):
+        r = 210 if i % 2 == 0 else 110
+        t = math.radians(i * 22.5)
+        pts.append((256 + r * math.cos(t), 256 + r * math.sin(t)))
+    d.polygon(pts, fill=c)
+
+
+def _wave(d, c):
+    for y in (170, 270, 370):
+        pts = [(x, y + 34 * math.sin((x - 60) / 62)) for x in range(60, 453, 6)]
+        d.line(pts, fill=c, width=34, joint="curve")
+
+
+def _ship(d, c):
+    d.polygon([(60, 300), (452, 300), (380, 420), (132, 420)], fill=c)
+    _rr(d, (170, 200, 360, 300), 14, c)
+    _rr(d, (236, 110, 290, 200), 10, c)
+
+
+def _snake(d, c):
+    d.arc([120, 60, 360, 260], 90, 360, fill=c, width=48)
+    d.arc([152, 236, 392, 436], 270, 180, fill=c, width=48)
+    d.ellipse([318, 110, 410, 202], fill=c)
+
+
+def _ladder(d, c):
+    _rr(d, (140, 60, 180, 452), 10, c)
+    _rr(d, (332, 60, 372, 452), 10, c)
+    for y in (120, 210, 300, 390):
+        _rr(d, (160, y, 352, y + 34), 8, c)
+
+
+def _cards(d, c):
+    _rr(d, (150, 70, 410, 430), 40, c)
+    hole = (0, 0, 0, 0)
+    _rr(d, (172, 92, 388, 408), 26, hole)
+    _like_small = [(280 + 7 * 16 * math.sin(math.radians(i)) ** 3 / 1.6,
+                    250 - 7 * (13 * math.cos(math.radians(i)) - 5 * math.cos(2 * math.radians(i))
+                               - 2 * math.cos(3 * math.radians(i)) - math.cos(4 * math.radians(i))) / 1.6)
+                   for i in range(361)]
+    d.polygon(_like_small, fill=c)
+
+
+def _cherry(d, c):
+    d.ellipse([90, 250, 250, 410], fill=c)
+    d.ellipse([262, 270, 422, 430], fill=c)
+    d.line([(170, 260), (300, 90), (342, 280)], fill=c, width=24, joint="curve")
+
+
+def _sword(d, c):
+    d.polygon([(400, 60), (452, 60), (452, 112), (200, 364), (148, 312)], fill=c)
+    _thick_line(d, [(110, 280), (232, 402)], c, 36)
+    _thick_line(d, [(170, 342), (80, 432)], c, 40)
+
+
+def _rock(d, c):
+    d.polygon([(130, 200), (210, 110), (330, 120), (410, 210), (420, 330), (330, 420), (180, 420), (96, 320)], fill=c)
+
+
+def _scissors(d, c):
+    d.ellipse([86, 300, 206, 420], outline=c, width=30)
+    d.ellipse([86, 92, 206, 212], outline=c, width=30)
+    _thick_line(d, [(190, 210), (430, 360)], c, 34)
+    _thick_line(d, [(190, 302), (430, 152)], c, 34)
+
+
 ICONS = {
     "cz_previous": (_previous, (0, 240, 255)),
     "cz_pause":    (_pause,    (255, 230, 0)),
@@ -595,6 +789,52 @@ ICONS = {
     "cz_chars":    (_chars,      (0, 229, 255)),
     "cz_panic":    (_panic,      (255, 23, 68)),
     "cz_mail":     (_invite,     (190, 70, 255)),
+    # fun, love and games
+    "cz_trophy":   (_trophy,     (255, 200, 0)),
+    "cz_gold":     (_medal,      (255, 200, 0)),
+    "cz_silver":   (_medal,      (200, 215, 235)),
+    "cz_bronze":   (_medal,      (230, 130, 60)),
+    "cz_o":        (_ring_o,     (0, 229, 255)),
+    "cz_x":        (_error,      (255, 45, 120)),
+    "cz_dice":     (_dice,       (190, 70, 255)),
+    "cz_heart":    (_like,       (255, 70, 160)),
+    "cz_heartbreak": (_heartbreak, (255, 45, 85)),
+    "cz_ring":     (_gem_ring,   (120, 220, 255)),
+    "cz_gift":     (_gift,       (255, 90, 200)),
+    "cz_star":     (_star5,      (255, 214, 0)),
+    "cz_fire":     (_fire,       (255, 120, 0)),
+    "cz_game":     (_game,       (190, 70, 255)),
+    "cz_target":   (_target,     (255, 45, 85)),
+    "cz_bolt":     (_bolt,       (255, 214, 0)),
+    "cz_coin":     (_coin,       (255, 190, 0)),
+    "cz_bomb":     (_bomb,       (255, 60, 60)),
+    "cz_flag":     (_flag,       (57, 255, 20)),
+    "cz_question": (_question,   (0, 229, 255)),
+    "cz_rose":     (_rose,       (255, 45, 85)),
+    "cz_up":       ((lambda d, c: _arrow(d, c, 0)),   (57, 255, 20)),
+    "cz_down":     ((lambda d, c: _arrow(d, c, 180)), (255, 45, 85)),
+    "cz_left":     ((lambda d, c: _arrow(d, c, 270)), (0, 229, 255)),
+    "cz_right":    ((lambda d, c: _arrow(d, c, 90)),  (0, 229, 255)),
+    "cz_boom":     (_boom,       (255, 120, 0)),
+    "cz_wave":     (_wave,       (0, 140, 255)),
+    "cz_ship":     (_ship,       (160, 180, 255)),
+    "cz_snake":    (_snake,      (57, 255, 20)),
+    "cz_ladder":   (_ladder,     (255, 170, 0)),
+    "cz_cards":    (_cards,      (255, 45, 85)),
+    "cz_cherry":   (_cherry,     (255, 45, 85)),
+    "cz_sword":    (_sword,      (160, 200, 255)),
+    "cz_rock":     (_rock,       (255, 150, 60)),
+    "cz_paper":    (_scroll,     (120, 200, 255)),
+    "cz_scissors": (_scissors,   (255, 70, 160)),
+    # short names: game boards repeat these many times, so a short name keeps the board under Discord's size limit
+    "zr":          (_disc,       (255, 45, 85)),
+    "zy":          (_disc,       (255, 214, 0)),
+    "zu":          (_disc,       (0, 140, 255)),
+    "zg":          (_disc,       (57, 255, 20)),
+    "zp":          (_disc,       (190, 70, 255)),
+    "ze":          (_disc,       (70, 74, 90)),
+    "zd":          (_tile,       (60, 64, 80)),
+    "zl":          (_tile,       (88, 94, 118)),
 }
 ICON_NAMES = list(ICONS)
 
@@ -605,7 +845,8 @@ def _neon(shape, color):
 
     # bright tube core: the shape shrunk a little and mixed with white
     alpha = base.getchannel("A").filter(ImageFilter.MinFilter(15))
-    core_color = tuple(int(v + (255 - v) * 0.65) for v in color)
+    mix = 0.65 if sum(color) > 300 else 0.0       # dark board tiles stay dark
+    core_color = tuple(int(v + (255 - v) * mix) for v in color)
     core = Image.new("RGBA", (S, S), core_color + (255,))
     core.putalpha(alpha)
 

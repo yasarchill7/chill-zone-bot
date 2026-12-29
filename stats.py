@@ -31,7 +31,15 @@ TZ = 5.5                                   # days start at midnight India time
 NO_PINGS = discord.AllowedMentions.none()
 TEAL = discord.Colour.from_rgb(0, 200, 210)
 EMOJI_RE = re.compile(r"<a?:\w{2,32}:\d{15,22}>|[\U0001F300-\U0001FAFF\u2600-\u27BF]")
-MEDALS = ["🥇", "🥈", "🥉"]
+class _Medals:                 # neon medals, looked up when used (icons load after start)
+    def __getitem__(self, i):
+        return [ui.icon("cz_gold", "🥇"), ui.icon("cz_silver", "🥈"), ui.icon("cz_bronze", "🥉")][i]
+
+    def __len__(self):
+        return 3
+
+
+MEDALS = _Medals()
 
 _bot = None
 data = {}

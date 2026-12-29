@@ -870,7 +870,7 @@ def setup_welcome(bot, card_maker=None):
         ranked = sorted(((int(uid), real_invites(inter.guild.id, int(uid))) for uid in g["count"]),
                         key=lambda kv: kv[1], reverse=True)
         ranked = [r for r in ranked if r[1] > 0][:10]
-        medals = ["🥇", "🥈", "🥉"]
+        medals = [ui.icon("cz_gold", "🥇"), ui.icon("cz_silver", "🥈"), ui.icon("cz_bronze", "🥉")]
         lines = [f"{medals[i] if i < 3 else f'`{i + 1:>2}.`'}  <@{uid}>  ›  **`{n}`** invites"
                  for i, (uid, n) in enumerate(ranked)]
         body = [f"{ui.icon('cz_crown', '🏆')}  **{ui.fancy('Invite Leaderboard')}**", f"-# {inter.guild.name}", "",

@@ -291,7 +291,7 @@ async def level_board(inter: discord.Interaction):
     ranked = sorted(((int(uid), u) for uid, u in g["users"].items()
                      if u.get("xp", 0) > 0 and inter.guild.get_member(int(uid))),
                     key=lambda kv: kv[1]["xp"], reverse=True)[:10]
-    medals = ["🥇", "🥈", "🥉"]
+    medals = [ui.icon("cz_gold", "🥇"), ui.icon("cz_silver", "🥈"), ui.icon("cz_bronze", "🥉")]
     lines = []
     for i, (uid, u) in enumerate(ranked):
         lvl = level_of(u["xp"])[0]

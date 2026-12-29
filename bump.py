@@ -241,7 +241,7 @@ class SettingsPanel(discord.ui.LayoutView):
               f"{ui.icon('cz_timer', '⏰')}  Reminder  ›  {g['remind'].splitlines()[0][:40]}"),
             accessory=self.button("Edit", discord.ButtonStyle.secondary, self.edit, ui.emoji("cz_pencil", "✏️"))))
         top = sorted(g["counts"].items(), key=lambda kv: kv[1], reverse=True)[:5]
-        medals = ["🥇", "🥈", "🥉", "4.", "5."]
+        medals = [ui.icon("cz_gold", "🥇"), ui.icon("cz_silver", "🥈"), ui.icon("cz_bronze", "🥉"), "4.", "5."]
         board = "\n".join(f"{medals[i]}  <@{uid}>  ›  `{n}`" for i, (uid, n) in enumerate(top)) or "Nobody yet"
         box.add_item(gap(True))
         box.add_item(T(f"{ui.icon('cz_crown', '🏆')}  **{ui.fancy('Top bumpers')}**\n{board}"))
@@ -317,7 +317,7 @@ bump_g = app_commands.Group(name="bump", description="DISBOARD bump reminder and
 async def bump_board(inter: discord.Interaction):
     g = gcfg(inter.guild.id)
     top = sorted(g["counts"].items(), key=lambda kv: kv[1], reverse=True)[:10]
-    medals = ["🥇", "🥈", "🥉"] + [f"`{i}.`" for i in range(4, 11)]
+    medals = [ui.icon("cz_gold", "🥇"), ui.icon("cz_silver", "🥈"), ui.icon("cz_bronze", "🥉")] + [f"`{i}.`" for i in range(4, 11)]
     rows = [f"{medals[i]}  <@{uid}>  ›  `{n}` bump{'s' if n != 1 else ''}" for i, (uid, n) in enumerate(top)]
     mine = g["counts"].get(str(inter.user.id), 0)
     last = g.get("last_bump")

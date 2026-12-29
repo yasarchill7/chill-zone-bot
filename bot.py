@@ -837,8 +837,8 @@ async def load_neon_emojis():
                 for name, data in gifs.items():
                     existing[name] = await bot.create_application_emoji(name=name, image=data)
         for name, emoji in existing.items():
-            if name.startswith(("cz_", "cza_")):
-                NEON_EMOJI[name] = emoji
+            if name.startswith(("cz_", "cza_")) or (neon_icons is not None and name in neon_icons.ICONS):
+                NEON_EMOJI[name] = emoji     # short board names (zr, zy…) are neon icons too
         print("[emoji] neon button emojis ready: " + str(len(NEON_EMOJI)))
     except Exception as exc:
         print("[emoji] could not load neon emojis (using normal ones): " + type(exc).__name__ + ": " + str(exc))
@@ -1340,6 +1340,9 @@ if os.environ.get("DATA_DIR"):                      # on the host only (not when
 _sys.modules.pop("counters", None)
 import counters
 counters.setup(bot)
+_sys.modules.pop("servertemplate", None)
+import servertemplate
+servertemplate.setup(bot)
 _sys.modules.pop("quickbridge", None)
 import quickbridge
 quickbridge.setup(bot)
@@ -3258,7 +3261,7 @@ HELP_SHORT = {   # one short line per command in /help (anything not here is sho
     "servertools": "Announce, sticky, schedule, stats, YouTube…",
     "music requestchannel": "Type a song name in a channel to play it",
     "giveaway": "Start a giveaway", "modmail": "Members DM the bot, staff answer",
-    "meme": "Tamil memes · ⚙️ auto-post timer",
+    "meme": "Tamil memes · auto-post timer",
     "admin setup": "Owner: limit what your admins can do", "staff setup": "Limit what your mods / staff can do",
     "security setup": "Security Center",
     "lockdown": "Lock or unlock every text channel", "antiraid": "Anti-Raid quick settings",
