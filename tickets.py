@@ -302,7 +302,7 @@ class SetupPanel(discord.ui.LayoutView):
         on = g["enabled"]
         box = discord.ui.Container(accent_colour=ui.BLUE)
         box.add_item(discord.ui.Section(
-            T(f"## {ui.icon('cz_mail', '🎫')}  {ui.fancy('TICKETS')}\n-# {ui.tiny('private help channels for')} {self.guild.name}"),
+            T(f"## {ui.icon('cz_mail', '🎫')}  {ui.fancy('TICKETS')}\n-# {ui.tiny('private help channels')}"),
             accessory=self.button("ON" if on else "OFF", discord.ButtonStyle.success if on else discord.ButtonStyle.secondary,
                                   self.toggle, ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))))
         box.add_item(gap(True))
@@ -320,26 +320,28 @@ class SetupPanel(discord.ui.LayoutView):
             return discord.ui.ActionRow(sel)
 
         role = staff_role(self.guild)
-        box.add_item(T(f"{ui.icon('cz_server', '📁')}  **{ui.fancy('Ticket category')}**\n-# New tickets are made here"))
+        box.add_item(T(f"{ui.icon('cz_server', '📁')}  **{ui.fancy('Ticket category')}**\nNew tickets are made here"))
         box.add_item(pick("Pick a category…", "category", "category", g.get("category")))
-        box.add_item(T(f"{ui.icon('cz_shield', '🛡️')}  **{ui.fancy('Staff role')}**\n-# Sees every ticket  ·  "
-                       + (f"now {role.mention}" if role else "empty = staff role from /mod setup")))
+        box.add_item(gap(True))
+        box.add_item(T(f"{ui.icon('cz_shield', '🛡️')}  **{ui.fancy('Staff role')}**\nSees every ticket"
+                       + ("" if g.get("staff_role") or not role else f"  ·  now {role.mention}")))
         box.add_item(pick("Pick the staff role…", "role", "staff_role", g.get("staff_role")))
-        box.add_item(T(f"{ui.icon('cz_scroll', '📜')}  **{ui.fancy('Transcript channel')}**\n-# A .txt copy of every closed ticket"))
+        box.add_item(gap(True))
+        box.add_item(T(f"{ui.icon('cz_scroll', '📜')}  **{ui.fancy('Transcripts')}**\nA copy of every closed ticket"))
         box.add_item(pick("Pick a transcript channel…", "text", "transcripts", g.get("transcripts")))
         box.add_item(gap(True))
         box.add_item(discord.ui.Section(
-            T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('Panel message')}**\n-# **{g['title'][:60]}**  ·  {g['text'][:90]}…"),
+            T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('Panel message')}**\n{ui.icon('cz_name', '🏷️')}  **Title**  ›  `{g['title'][:40]}`"),
             accessory=self.button("Edit", discord.ButtonStyle.secondary, self.edit_text, ui.emoji("cz_pencil", "✏️"))))
-        box.add_item(T(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Post the Open ticket button')}**\n-# Pick a channel, it's posted there"))
+        box.add_item(gap(True))
+        box.add_item(T(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Post the panel')}**\nPick a channel, the Open ticket button goes there"))
         post = discord.ui.ChannelSelect(placeholder="Post the panel in…", min_values=1, max_values=1,
                                         channel_types=[discord.ChannelType.text])
         post.callback = self.post_panel
         box.add_item(discord.ui.ActionRow(post))
         open_now = sum(1 for v in data["open"].values() if v.get("guild") == self.guild.id)
-        box.add_item(gap())
-        box.add_item(T(f"-# {ui.icon('cz_mail', '🎫')} {open_now} open ticket{'s' if open_now != 1 else ''}  ·  "
-                       f"{g.get('counter', 0)} made so far  ·  Manage Server only"))
+        box.add_item(gap(True))
+        box.add_item(T(f"-# {open_now} open now  ·  {g.get('counter', 0)} made so far  ·  Manage Server only"))
         self.add_item(box)
         return self
 

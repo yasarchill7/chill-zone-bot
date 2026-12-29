@@ -114,3 +114,53 @@ def accent(guild_or_id, default=None):
     """This server's theme colour (falls back to CHILL ZONE blue)."""
     gid = getattr(guild_or_id, "id", guild_or_id)
     return ACCENTS.get(gid) or default or BLUE
+
+
+# ------------------------------------------------------------------ one clean card style for everything
+def row(icon_name, fallback, label, value):
+    """One neat line:  <icon>  **Label**  ›  `value`"""
+    return f"{icon(icon_name, fallback)}  **{label}**  ›  `{value}`"
+
+
+def onoff_row(icon_name, fallback, label, on):
+    return f"{icon(icon_name, fallback)}  **{label}**  ›  " + (
+        f"{icon('cz_on', '🟢')} `ON`" if on else f"{icon('cz_off', '🔴')} `OFF`")
+
+
+def neon_view(guild, icon_name, fallback, title, subtitle=None, blocks=(), footer=None, accessory=None,
+              color=None, timeout=300):
+    """Components V2 card in the CHILL ZONE panel style.
+
+    blocks: text (str), None for a divider, or any discord.ui item (ActionRow, Section…).
+    accessory: a Button for the top right (default: the bot's avatar).
+    """
+    view = discord.ui.LayoutView(timeout=timeout)
+    box = discord.ui.Container(accent_colour=color or accent(guild))
+    head = discord.ui.TextDisplay(f"## {icon(icon_name, fallback)}  {fancy(title)}"
+                                  + (f"\n-# {tiny(subtitle)}" if subtitle else ""))
+    if accessory is not None:
+        box.add_item(discord.ui.Section(head, accessory=accessory))
+    elif _bot is not None and _bot.user:
+        box.add_item(discord.ui.Section(head, accessory=discord.ui.Thumbnail(_bot.user.display_avatar.url)))
+    else:
+        box.add_item(head)
+    box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+    for b in blocks:
+        if b is None:
+            box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
+        elif isinstance(b, str):
+            if b.strip():
+                box.add_item(discord.ui.TextDisplay(b))
+        else:
+            box.add_item(b)
+    if footer:
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
+        box.add_item(discord.ui.TextDisplay(f"-# {footer}"))
+    view.add_item(box)
+    return view
+
+
+async def send_view(interaction, view, ephemeral=False):
+    if interaction.response.is_done():
+        return await interaction.followup.send(view=view, ephemeral=ephemeral)
+    return await interaction.response.send_message(view=view, ephemeral=ephemeral)

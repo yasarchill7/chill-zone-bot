@@ -434,26 +434,29 @@ class ModmailPanel(discord.ui.LayoutView):
                               emoji=ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))
         b.callback = self.flip
         box.add_item(discord.ui.Section(discord.ui.TextDisplay(
-            f"## {ui.icon('cz_mail', '📨')}  {ui.fancy('MODMAIL')}\n-# {ui.tiny('members dm the bot, staff answer in a thread')}"),
+            f"## {ui.icon('cz_mail', '📨')}  {ui.fancy('MODMAIL')}\n-# {ui.tiny('members dm me, staff reply in a thread')}"),
             accessory=b))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
         box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Staff channel')}**\n"
-                                            "-# Each conversation becomes a thread here  ·  keep it staff-only"))
+                                            "Each conversation opens a thread here"))
         ch = discord.ui.ChannelSelect(placeholder="Pick the staff channel…", min_values=0, max_values=1,
                                       channel_types=[discord.ChannelType.text],
                                       default_values=[discord.Object(id=c["channel"])] if c.get("channel") else [])
         ch.callback = self.setter("channel")
         box.add_item(discord.ui.ActionRow(ch))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
         box.add_item(discord.ui.TextDisplay(f"{ui.icon('cz_mention', '🔔')}  **{ui.fancy('Ping role')}**\n"
-                                            "-# Pinged when a new conversation starts  ·  optional"))
+                                            "Pinged when a new one starts  ·  optional"))
         rs = discord.ui.RoleSelect(placeholder="Pick a role to ping…", min_values=0, max_values=1,
                                    default_values=[discord.Object(id=c["role"])] if c.get("role") else [])
         rs.callback = self.setter("role")
         box.add_item(discord.ui.ActionRow(rs))
         open_now = sum(1 for i in data["open"].values() if i.get("guild") == self.guild.id)
-        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
-        box.add_item(discord.ui.TextDisplay(f"-# `{open_now}` open now  ·  `//note` in a thread = staff-only note  ·  "
-                                            "press Close on the first message to end it"))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        box.add_item(discord.ui.TextDisplay(
+            f"{ui.icon('cz_mail', '📨')}  **Open now**  ›  `{open_now}`\n"
+            f"{ui.icon('cz_pencil', '✏️')}  **Staff note**  ›  start a message with `//note`\n"
+            f"{ui.icon('cz_lock', '🔒')}  **Close**  ›  button on the first message"))
         self.add_item(box)
         return self
 

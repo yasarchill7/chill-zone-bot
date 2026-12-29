@@ -81,6 +81,8 @@ _add("liked", ("liked",), "exact")
 # ---- panels and settings ----
 _add("whitelist wl", ("whitelist",), "either")
 _add("antibot", ("anti_bot",), "text")
+_add("blacklist bl", ("blacklist",), "either")
+_add("blockedwords", ("blockedwords",), "exact")
 _add("antispam", ("anti_spam",), "text")
 _add("antiraid", ("antiraid", "status"), "exact")
 _add("antinuke", ("antinuke", "status"), "exact")

@@ -1758,18 +1758,7 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
             else:
                 a[k] = value
         await save_cfg(inter.guild.id)
-        icon, fb, name, sub_text, _ = am_info(key)
-        lines = [f"-# {sub_text}" if sub_text else None]
-        detail = _am_detail(key, a) if key in AM_FILTERS else ""
-        if detail and on:
-            lines.append(f"{ui.icon('cz_gauge', '⚙️')}  Setting  ┃  `{detail}`")
-        lines.append(f"{ui.icon('cz_robot', '🤖')}  AutoMod  ┃  {ui.state(a['enabled'])}")
-        if not a["enabled"]:
-            lines.append("-# AutoMod itself is OFF  ·  turn it on with `/automod toggle`")
-        lines.append("-# Same switch as in `/automod setup`")
-        await reply(inter, embed=ui.done_card(icon, fb, f"{name} {'On' if on else 'Off'}", lines, inter.user,
-                                              ui.GREEN if on else ui.RED, "CHILL ZONE  •  AutoMod"),
-                    ephemeral=True)
+        await inter_send_card(inter, FilterCard(inter.guild, key, inter.user.id))
 
     def onoff(v):
         return "ON" if v else "OFF"
@@ -1784,10 +1773,13 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
         a["enabled"] = on
         await save_cfg(inter.guild.id)
         active = sum(1 for k in AM_FILTERS if a[k].get("on"))
-        await reply(inter, embed=ui.done_card("cz_robot", "🤖", f"AutoMod {'On' if on else 'Off'}", [
-            f"-# {active} filter(s) switched on" if on else "-# No message is checked until you turn it back on",
-            f"{ui.icon('cz_gear', '⚙️')}  Pick filters in `/automod setup` or with the `/automod` commands"],
-            inter.user, ui.GREEN if on else ui.RED, "CHILL ZONE  •  AutoMod"), ephemeral=True)
+        await ui.send_view(inter, ui.neon_view(inter.guild, "cz_robot", "🤖", "AutoMod",
+            "checking messages" if on else "paused, nothing is checked", [
+                ui.onoff_row("cz_robot", "🤖", "AutoMod", on) + "\n" +
+                ui.row("cz_list", "📋", "Filters on", f"{active} / {len(AM_FILTERS)}") + "\n" +
+                ui.row("cz_gavel", "🔨", "Action", am_action_text(a))],
+            footer=f"Changed by {inter.user.name}  ·  /automod status shows every filter",
+            color=ui.GREEN if on else ui.RED), ephemeral=True)
 
     @automod_g.command(name="status", description="Show the AutoMod setup")
     async def am_status(inter: discord.Interaction):
@@ -1798,23 +1790,28 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
         act_text = f"{ui.icon(act[3], act[4])} {act[1]}" if act else f"`{a['action']}`"
         if a["action"] == "timeout":
             act_text += f" · `{a['timeout_minutes']} min`"
-        body = [f"{ui.icon('cz_robot', '🤖')}  **{ui.fancy('AutoMod Status')}**",
-                f"-# {ui.tiny('every filter at a glance')}", "",
-                f"{ui.icon('cz_gear', '⚙️')}  **AutoMod**  ┃  {ui.state(a['enabled'])}",
-                f"{ui.icon('cz_gavel', '🔨')}  **Action**  ┃  {act_text}", "-# ⠀"]
+        on_rows, off_names = [], []
         for key, (icon, fb, name, _, _) in AM_FILTERS.items():
-            on = a[key].get("on")
-            detail = _am_detail(key, a)
-            body.append(f"{ui.icon(icon, fb)}  **{name}**  ┃  {ui.state(on)}" + (f"  ·  {detail}" if on and detail else ""))
-        body.append("-# ⠀")
-        body.append(f"{ui.icon('cz_badword', '🤬')}  Blocked words  `{len(a['words'])}`  ·  "
-                    f"{ui.icon('cz_link', '🔗')}  Blocked sites  `{len(a['domains'])}`")
+            if a[key].get("on"):
+                detail = _am_detail(key, a)
+                on_rows.append(f"{ui.icon(icon, fb)}  **{name}**" + (f"  ›  `{detail}`" if detail else ""))
+            else:
+                off_names.append(f"{ui.icon(icon, fb)} {name}")
         ign = ([f"<@&{r}>" for r in a["whitelist_roles"]] + [f"<#{c}>" for c in a["whitelist_channels"]] +
                [f"<@{u}>" for u in a.get("whitelist_users", [])])
-        body.append(f"{ui.icon('cz_list', '✅')}  Ignored  ┃  " + (" ".join(ign) if ign else "nobody"))
-        body.append("-# Change anything in `/automod setup`")
-        await reply(inter, embed=ui.footer(discord.Embed(description="\n".join(body)[:4000], color=ui.BLUE),
-                                           "CHILL ZONE  •  AutoMod"), ephemeral=True)
+        blocks = [ui.onoff_row("cz_robot", "🤖", "AutoMod", a["enabled"]),
+                  f"{ui.icon('cz_gavel', '🔨')}  **Action**  ›  {act_text}",
+                  None,
+                  f"{ui.icon('cz_on', '🟢')}  **{ui.fancy('On')}**  ·  `{len(on_rows)}`\n" + ("\n".join(on_rows) or "-# nothing yet"),
+                  None,
+                  f"{ui.icon('cz_off', '🔴')}  **{ui.fancy('Off')}**  ·  `{len(off_names)}`\n" + ("-# " + "  ·  ".join(off_names) if off_names else "-# none"),
+                  None,
+                  ui.row("cz_badword", "🤬", "Blocked words", len(a["words"])) + "\n" +
+                  ui.row("cz_link", "🔗", "Blocked sites", len(a["domains"])) + "\n" +
+                  f"{ui.icon('cz_list', '✅')}  **Ignored**  ›  " + (" ".join(ign)[:300] if ign else "`nobody`")]
+        await ui.send_view(inter, ui.neon_view(inter.guild, "cz_robot", "🤖", "AutoMod Status", "every filter at a glance",
+                                               blocks, footer="Tap a filter command like /automod antispam to change it  ·  or /automod setup"),
+                           ephemeral=True)
 
     @automod_g.command(name="antispam", description="Too many messages too fast")
     @app_commands.choices(state=SWITCH)
@@ -1910,12 +1907,13 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
             a["timeout_minutes"] = minutes
         await save_cfg(inter.guild.id)
         act = next(o for o in AM_ACTIONS if o[0] == action.value)
-        lines = [f"-# {act[2]}"]
+        rows = [f"{ui.icon(act[3], act[4])}  **Action**  ›  `{act[1]}`"]
         if action.value == "timeout":
-            lines.append(f"{ui.icon('cz_timer', '⏱️')}  Timeout  ┃  `{a['timeout_minutes']} min`")
-        lines.append(f"{ui.icon('cz_robot', '🤖')}  AutoMod  ┃  {ui.state(a['enabled'])}")
-        await reply(inter, embed=ui.done_card(act[3], act[4], f"AutoMod Action: {act[1]}", lines, inter.user,
-                                              ui.BLUE, "CHILL ZONE  •  AutoMod"), ephemeral=True)
+            rows.append(ui.row("cz_timer", "⏱️", "Timeout", f"{a['timeout_minutes']} min"))
+        rows.append(ui.onoff_row("cz_robot", "🤖", "AutoMod", a["enabled"]))
+        await ui.send_view(inter, ui.neon_view(inter.guild, "cz_gavel", "🔨", "AutoMod Action", act[2],
+                                               ["\n".join(rows)], footer=f"Changed by {inter.user.name}  ·  filters can have their own punishment in Edit settings"),
+                           ephemeral=True)
 
     # ---------------------------------------- /whitelist and /blacklist (panels) --
     class WhitelistPanel(discord.ui.View):
@@ -2083,7 +2081,7 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
                 await inter.response.edit_message(embed=self.embed(inter.guild), view=self.rebuild(inter.guild))
             return callback
 
-    @tree.command(name="blacklist", description="Blocked words and websites (AutoMod): add, remove, switch on")
+    @tree.command(name="blockedwords", description="Blocked words and websites (AutoMod): add, remove, switch on")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
     async def am_blacklist(inter: discord.Interaction):
@@ -2091,6 +2089,8 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
             return
         panel = BlacklistPanel(inter.guild, inter.user.id)
         await inter.response.send_message(embed=panel.embed(inter.guild), view=panel, ephemeral=True)
+
+    bot._cz_open_word_blacklist = am_blacklist.callback
 
     # ================== /automod setup : premium AutoMod Center panel ==================
     import cz_ui as ui
@@ -2281,6 +2281,77 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
             await inter.followup.send(embed=ui.done_card("cz_timer", "⏱️", "AutoMod Action Set",
                                                          [f"{ui.icon('cz_gavel', '🔨')}  `Delete + Timeout · {mins} min`"],
                                                          inter.user, foot="CHILL ZONE  •  AutoMod Center"), ephemeral=True)
+
+    class FilterCard(discord.ui.LayoutView):
+        """One AutoMod filter: status, its setting, punishment. ON/OFF and Edit right here."""
+        def __init__(self, guild, key, user_id):
+            super().__init__(timeout=600)
+            self.guild, self.key, self.user_id = guild, key, user_id
+            self.build()
+
+        def build(self):
+            self.clear_items()
+            a = am(self.guild.id)
+            e, f, name, sub, fields = am_info(self.key)
+            on = bool(a[self.key].get("on"))
+            box = discord.ui.Container(accent_colour=ui.GREEN if on else ui.RED)
+            tog = make_button("ON" if on else "OFF", discord.ButtonStyle.success if on else discord.ButtonStyle.secondary,
+                              self.flip, ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))
+            box.add_item(discord.ui.Section(discord.ui.TextDisplay(
+                f"## {ui.icon(e, f)}  {ui.fancy(name)}\n-# {ui.tiny(sub)}"), accessory=tog))
+            box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+            rows = []
+            detail = _am_detail(self.key, a) if self.key in AM_FILTERS else ""
+            if detail:
+                rows.append(ui.row("cz_gauge", "⚙️", "Setting", detail))
+            if self.key != "massjoin":
+                own = a[self.key].get("action")
+                rows.append(ui.row("cz_gavel", "🔨", "Punishment",
+                                   next((o[1] for o in AM_ACTIONS if o[0] == own), own) if own else am_action_text(a)))
+            rows.append(ui.onoff_row("cz_robot", "🤖", "AutoMod", a["enabled"]))
+            box.add_item(discord.ui.TextDisplay("\n".join(rows)))
+            if not a["enabled"]:
+                box.add_item(discord.ui.TextDisplay(f"-# {ui.icon('cz_warn', '⚠️')} AutoMod itself is OFF, so nothing is checked yet"))
+            box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
+            btns = [make_button("Edit settings", discord.ButtonStyle.primary, self.edit, ui.emoji("cz_pencil", "✏️"))]
+            if not a["enabled"]:
+                btns.append(make_button("Turn AutoMod on", discord.ButtonStyle.success, self.master, ui.emoji("cz_on", "🟢")))
+            box.add_item(discord.ui.ActionRow(*btns))
+            box.add_item(discord.ui.TextDisplay("-# Same switch as in `/automod setup`"))
+            self.add_item(box)
+
+        async def interaction_check(self, inter):
+            if inter.user.id == self.user_id or has(inter, manage_guild=True):
+                return True
+            await inter.response.send_message(embed=ui.error_card("You need Manage Server for this."), ephemeral=True)
+            return False
+
+        async def redraw(self, inter):
+            self.build()
+            if inter.response.is_done():
+                await inter.edit_original_response(view=self)
+            else:
+                await inter.response.edit_message(view=self)
+
+        async def flip(self, inter):
+            a = am(inter.guild.id)
+            a[self.key]["on"] = not a[self.key].get("on")
+            await save_cfg(inter.guild.id)
+            await self.redraw(inter)
+
+        async def master(self, inter):
+            am(inter.guild.id)["enabled"] = True
+            await save_cfg(inter.guild.id)
+            await self.redraw(inter)
+
+        async def edit(self, inter):
+            await inter.response.send_modal(FilterModal(self, self.key, inter.guild.id))
+
+    async def inter_send_card(inter, view):
+        if inter.response.is_done():
+            await inter.followup.send(view=view, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        else:
+            await inter.response.send_message(view=view, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     NO_PINGS = discord.AllowedMentions.none()
 

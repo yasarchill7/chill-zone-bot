@@ -4018,7 +4018,7 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
             pick = discord.ui.UserSelect(placeholder="👤 Pick a member to whitelist…", min_values=1, max_values=1)
             pick.callback = self.picked
             box.add_item(discord.ui.Section(T(item("cz_user", "👤", "Member",
-                f"<@{self.target}>  ·  `{self.target}`" if self.target else "-# Pick from the menu, or use an ID")),
+                f"<@{self.target}>\n-# ID {self.target}" if self.target else "Pick from the menu, or use an ID")),
                 accessory=make_button("Enter ID", discord.ButtonStyle.secondary, self.by_id,
                                       ui.emoji("cz_pencil", "✏️"))))
             box.add_item(discord.ui.ActionRow(pick))
@@ -4027,9 +4027,9 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
                 ticks = wl_ticks(g, self.target)
                 parts = [p for p in WL_PARTS if p[0] in lists]
                 box.add_item(space())
-                box.add_item(T(item("cz_ok", "✅", "Trusted for",
-                                    (wl_icons(ticks) + f"  ·  `{len(ticks)}/{len(parts)}`") if ticks
-                                    else "-# Nothing yet  ·  tick below")))
+                box.add_item(T(item("cz_ok", "✅", f"Trusted for  ·  {len(ticks)}/{len(parts)}",
+                                    "  ".join(f"{ui.icon(e, f)} {label}" for k, label, _, e, f in parts if k in ticks)
+                                    if ticks else "Nothing yet  ·  tick below")))
                 menu_ = discord.ui.Select(placeholder="Tick what they are trusted for…", min_values=0,
                                           max_values=len(parts), options=[
                     discord.SelectOption(label=label, value=key, description=sub_[:100],
@@ -4143,6 +4143,235 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
 
         async def untick_all(self, inter):
             await self.apply(inter, set())
+    # ---------------- member blacklist (same feel as the whitelist)
+    BL_PARTS = [   # key, label, what happens, neon emoji, fallback
+        ("join", "Ban on join", "Banned the moment they join (or now, if they're here)", "cz_gavel", "🔨"),
+        ("chat", "Chat", "Every message they send is deleted", "cz_spam", "💬"),
+        ("voice", "Voice", "Disconnected whenever they join a voice channel", "cz_speakerx", "🔇"),
+        ("commands", "Bot commands", "Can't use any of my commands", "cz_robot", "🤖"),
+    ]
+
+    def bl_store(guild):
+        return C(guild).setdefault("member_blacklist", {})
+
+    def bl_ticks(guild, uid):
+        t = set(bl_store(guild).get(str(uid), []))
+        if uid in C(guild).get("raid_blacklist", []):
+            t.add("join")
+        return t
+
+    def bl_icons(keys):
+        return " ".join(ui.icon(e, f) for k, _, _, e, f in BL_PARTS if k in keys)
+
+    def bl_everyone(guild):
+        ids = [int(u) for u, t in bl_store(guild).items() if t]
+        for u in C(guild).get("raid_blacklist", []):
+            if u not in ids:
+                ids.append(u)
+        return ids
+
+    def bl_has(guild, uid, part):
+        return guild is not None and part in bl_ticks(guild, uid)
+
+    bot._cz_blacklisted = bl_has
+
+    class BlacklistIdModal(WhitelistIdModal):
+        def __init__(self, panel):
+            super().__init__(panel)
+            self.title = "Blacklist by user ID"
+
+    class BlacklistHub(discord.ui.LayoutView):
+        def __init__(self, guild, owner_id):
+            super().__init__(timeout=900)
+            self.guild, self.owner_id, self.target, self.message = guild, owner_id, None, None
+            self.build()
+
+        def build(self):
+            self.clear_items()
+            g = self.guild
+            box = discord.ui.Container(accent_colour=ui.RED)
+            box.add_item(T(f"## {ui.icon('cz_block', '⛔')}  {ui.fancy('BLACKLIST')}\n"
+                           f"-# {ui.tiny('one member, tick what they are blocked from')}"))
+            box.add_item(gap(True))
+            pick = discord.ui.UserSelect(placeholder="👤 Pick a member to blacklist…", min_values=1, max_values=1)
+            pick.callback = self.picked
+            box.add_item(discord.ui.Section(T(item("cz_user", "👤", "Member",
+                f"<@{self.target}>\n-# ID {self.target}" if self.target else "Pick from the menu, or use an ID")),
+                accessory=make_button("Enter ID", discord.ButtonStyle.secondary, self.by_id, ui.emoji("cz_pencil", "✏️"))))
+            box.add_item(discord.ui.ActionRow(pick))
+            if self.target:
+                ticks = bl_ticks(g, self.target)
+                box.add_item(space())
+                box.add_item(T(item("cz_block", "⛔", f"Blocked from  ·  {len(ticks)}/{len(BL_PARTS)}",
+                                    "  ".join(f"{ui.icon(e, f)} {label}" for k, label, _, e, f in BL_PARTS if k in ticks)
+                                    if ticks else "Nothing yet  ·  tick below")))
+                menu_ = discord.ui.Select(placeholder="Tick what they are blocked from…", min_values=0,
+                                          max_values=len(BL_PARTS), options=[
+                    discord.SelectOption(label=label, value=key, description=sub_[:100], emoji=ui.emoji(e, f),
+                                         default=key in ticks) for key, label, sub_, e, f in BL_PARTS])
+                menu_.callback = self.ticked
+                box.add_item(discord.ui.ActionRow(menu_))
+                box.add_item(discord.ui.ActionRow(
+                    make_button("Block all", discord.ButtonStyle.danger, self.tick_all, ui.emoji("cz_block", "⛔")),
+                    make_button("Remove from all", discord.ButtonStyle.secondary, self.untick_all, ui.emoji("cz_trash", "🗑️"))))
+            box.add_item(gap(True))
+            everyone = bl_everyone(g)
+            lines = [f"{ui.icon('cz_user', '👤')}  <@{uid}>  ›  {bl_icons(bl_ticks(g, uid))}" for uid in everyone[:15]]
+            more = f"\n-# …and {len(everyone) - 15} more" if len(everyone) > 15 else ""
+            box.add_item(T(item("cz_list", "📋", f"On the blacklist  ·  {len(everyone)}",
+                                "\n".join(lines) + more if lines else "-# Nobody yet")))
+            if everyone:
+                edit = discord.ui.Select(placeholder="✏️ Edit someone on the list…", options=[
+                    discord.SelectOption(label=(g.get_member(uid).display_name if g.get_member(uid) else str(uid))[:100],
+                                         value=str(uid), description=f"ID {uid}") for uid in everyone[:25]])
+                edit.callback = self.edit_one
+                box.add_item(discord.ui.ActionRow(edit))
+            box.add_item(gap(True))
+            box.add_item(discord.ui.Section(T(item("cz_badword", "🤬", "Blocked words & websites",
+                                                   "-# AutoMod deletes messages that contain them")),
+                accessory=make_button("Open", discord.ButtonStyle.primary, self.words, ui.emoji("cz_link", "🔗"))))
+            box.add_item(T("-# " + "  ·  ".join(f"{ui.icon(e, f)} {label}" for _, label, _, e, f in BL_PARTS)))
+            self.add_item(box)
+            return self
+
+        async def interaction_check(self, inter):
+            if security_lock(inter.guild, inter.user):
+                await inter.response.send_message(embed=ui.error_card(
+                    "Admin Guard is on: only the server owner and whitelisted members can change the blacklist."),
+                    ephemeral=True)
+                return False
+            if can_strong(inter.user, inter.guild):
+                return True
+            await inter.response.send_message(embed=ui.error_card(
+                "Only the server owner or an Administrator can change the blacklist."), ephemeral=True)
+            return False
+
+        async def redraw(self, inter):
+            self.build()
+            await inter.response.edit_message(view=self, allowed_mentions=NO_PINGS)
+
+        async def picked(self, inter):
+            values = inter.data.get("values", [])
+            if values:
+                self.target = int(values[0])
+            await self.redraw(inter)
+
+        async def edit_one(self, inter):
+            self.target = int(inter.data.get("values", ["0"])[0]) or None
+            await self.redraw(inter)
+
+        async def by_id(self, inter):
+            await inter.response.send_modal(BlacklistIdModal(self))
+
+        async def words(self, inter):
+            opener = getattr(bot, "_cz_open_word_blacklist", None)
+            if opener is None:
+                return await inter.response.send_message(embed=ui.error_card("AutoMod isn't loaded."), ephemeral=True)
+            await opener(inter)
+
+        async def apply(self, inter, chosen):
+            g, uid = inter.guild, self.target
+            if uid == g.owner_id or (bot.user and uid == bot.user.id):
+                return await inter.response.send_message(embed=ui.error_card("You can't blacklist the owner or me."),
+                                                         ephemeral=True)
+            member = g.get_member(uid)
+            if member is not None and member.top_role >= g.me.top_role:
+                return await inter.response.send_message(embed=ui.error_card(
+                    "Their role is above mine, so I can't block them. Move my role higher first."), ephemeral=True)
+            before = bl_ticks(g, uid)
+            raid = C(g).setdefault("raid_blacklist", [])
+            if "join" in chosen and uid not in raid:
+                raid.append(uid)
+            elif "join" not in chosen and uid in raid:
+                raid.remove(uid)
+            rest = sorted(chosen - {"join"})
+            if rest:
+                bl_store(g)[str(uid)] = rest
+            else:
+                bl_store(g).pop(str(uid), None)
+            if chosen:                                    # can't be trusted and blocked at once
+                for ids in wl_lists(g).values():
+                    if uid in ids:
+                        ids.remove(uid)
+            save()
+            await self.redraw(inter)
+            added, removed = chosen - before, before - chosen
+            if "join" in added and member is not None:
+                try:
+                    await g.ban(member, reason=f"Blacklisted by {inter.user}", delete_message_seconds=0)
+                except discord.HTTPException:
+                    pass
+            if "voice" in added and member is not None and member.voice:
+                try:
+                    await member.move_to(None, reason=f"Blacklisted from voice by {inter.user}")
+                except discord.HTTPException:
+                    pass
+            lines = [f"{ui.icon('cz_user', '👤')}  <@{uid}>"]
+            if added:
+                lines.append(f"{ui.icon('cz_block', '⛔')}  Blocked from  ›  {bl_icons(added)}")
+            if removed:
+                lines.append(f"{ui.icon('cz_ok', '✅')}  Allowed again  ›  {bl_icons(removed)}")
+            if not added and not removed:
+                lines.append("-# Nothing changed")
+            await inter.followup.send(embed=ui.done_card("cz_block", "⛔", "Blacklist Updated", lines, inter.user,
+                                                         ui.RED), ephemeral=True)
+
+        async def ticked(self, inter):
+            await self.apply(inter, set(inter.data.get("values", [])))
+
+        async def tick_all(self, inter):
+            await self.apply(inter, {p[0] for p in BL_PARTS})
+
+        async def untick_all(self, inter):
+            await self.apply(inter, set())
+
+    @bot.tree.command(name="blacklist", description="Block a member: ban on join, chat, voice, bot commands  ·  plus blocked words")
+    @app_commands.describe(member="Open the panel with this member already picked")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    async def blacklist_hub(inter: discord.Interaction, member: Optional[discord.User] = None):
+        if not can_strong(inter.user, inter.guild):
+            return await inter.response.send_message(embed=ui.error_card(
+                "Only the server owner or an Administrator can change the blacklist."), ephemeral=True)
+        panel = BlacklistHub(inter.guild, inter.user.id)
+        panel.target = member.id if member else None
+        panel.build()
+        await inter.response.send_message(view=panel, ephemeral=True, allowed_mentions=NO_PINGS)
+        panel.message = await inter.original_response()
+
+    @bot.listen("on_message")
+    async def bl_chat(message):
+        if message.guild is None or message.author.bot or message.author.id == message.guild.owner_id:
+            return
+        if bl_has(message.guild, message.author.id, "chat"):
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
+
+    @bot.listen("on_voice_state_update")
+    async def bl_voice(member, before, after):
+        if after.channel is None or before.channel == after.channel or member.bot:
+            return
+        if bl_has(member.guild, member.id, "voice"):
+            try:
+                await member.move_to(None, reason="Blacklisted from voice")
+            except discord.HTTPException:
+                pass
+
+    _prev_check = bot.tree.interaction_check
+
+    async def bl_commands(inter):
+        if inter.guild and inter.user.id != inter.guild.owner_id and bl_has(inter.guild, inter.user.id, "commands"):
+            try:
+                await inter.response.send_message(embed=ui.error_card("You are blocked from using my commands here."),
+                                                  ephemeral=True)
+            except discord.HTTPException:
+                pass
+            return False
+        return await _prev_check(inter)
+    bot.tree.interaction_check = bl_commands
+
 
     @bot.tree.command(name="whitelist", description="Whitelist a member: tick Anti-Nuke, Anti-Raid, Anti-Spam, Anti-Bot, AutoMod")
     @app_commands.describe(member="Open the panel with this member already picked")

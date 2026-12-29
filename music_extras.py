@@ -441,16 +441,20 @@ async def vcstatus(interaction: discord.Interaction):
     stay = "On" if G["stay_connected"].get(guild.id) else "Off"
     bitrate = f"`{(getattr(channel, 'bitrate', 0) or 0) // 1000} kbps`"
 
-    await reply(interaction, card(
-        "Voice Status",
-        f"{_icon('cz_headset', '🎧')}  **Channel**  {channel.mention}",
-        f"👥  **Listeners**  `{listeners}`",
-        f"📶  **Latency**  {ping}   ┃   **Bitrate**  {bitrate}",
-        f"{_icon('cz_dot', '🔴')}  **Player**  `{state}`",
-        f"{_icon('cz_volume', '🔊')}  **Volume**  `{volume}%`   ┃   🕒  **24/7**  `{stay}`",
-        f"📃  **Queue**  `{len(G['get_queue'](guild.id))}` song(s)",
-        icon_name="cz_headset", fallback="🎧",
-    ))
+    import cz_ui as _cu
+    state_icon = {"Playing": ("cz_play", "▶️"), "Paused": ("cz_pause", "⏸️")}.get(state, ("cz_stop", "⏹️"))
+    await _cu.send_view(interaction, _cu.neon_view(guild, "cz_headset", "🎧", "Voice Status", "where I am and how it sounds", [
+        f"{_icon('cz_speaker', '🔊')}  **Channel**  ›  {channel.mention}",
+        _cu.row("cz_people", "👥", "Listeners", listeners),
+        None,
+        _cu.row(state_icon[0], state_icon[1], "Player", state),
+        _cu.row("cz_list", "📃", "Queue", f"{len(G['get_queue'](guild.id))} song(s)"),
+        _cu.row("cz_volume", "🔊", "Volume", f"{volume}%"),
+        _cu.onoff_row("cz_timer", "🕒", "24/7", stay == "On"),
+        None,
+        _cu.row("cz_gauge", "📶", "Latency", ping.strip("`")),
+        _cu.row("cz_headset", "🎧", "Bitrate", bitrate.strip("`")),
+    ]))
 
 
 # ========================================================= INFO / STATS ======
@@ -1164,15 +1168,18 @@ async def music_settings(interaction: discord.Interaction):
     default = conf.get("default_volume")
     stay = "On" if G["stay_connected"].get(guild.id) else "Off"
 
-    await reply(interaction, card(
-        "Music Settings",
-        f"{_icon('cz_volume', '🔊')}  **Default volume**  `{str(default) + '%' if default is not None else 'Not set (50%)'}`",
-        f"{_icon('cz_volume', '🔊')}  **Current volume**  `{int(round(G['volumes'].get(guild.id, 0.5) * 100))}%`",
-        f"{_icon('cz_autoplay', '♾️')}  **Autoplay**  `{'On' if G['autoplay'].get(guild.id) else 'Off'}`   ┃   "
-        f"{_icon('cz_loop', '🔁')}  **Loop**  `{'On' if G['loop_song'].get(guild.id) else 'Off'}`",
-        f"🕒  **24/7 mode**  `{stay}`",
-        icon_name="cz_timer", fallback="⚙️",
-    ), ephemeral=True)
+    import cz_ui as _cu
+    req = conf.get("request_channel")
+    await _cu.send_view(interaction, _cu.neon_view(guild, "cz_gear", "⚙️", "Music Settings", "how music works in this server", [
+        _cu.row("cz_volume", "🔊", "Default volume", f"{default}%" if default is not None else "not set (50%)"),
+        _cu.row("cz_vol_up", "🔊", "Current volume", f"{int(round(G['volumes'].get(guild.id, 0.5) * 100))}%"),
+        None,
+        _cu.onoff_row("cz_autoplay", "♾️", "Autoplay", bool(G["autoplay"].get(guild.id))),
+        _cu.onoff_row("cz_loop", "🔁", "Loop", bool(G["loop_song"].get(guild.id))),
+        _cu.onoff_row("cz_timer", "🕒", "24/7 mode", stay == "On"),
+        None,
+        f"{_icon('cz_hash', '#️⃣')}  **Song request channel**  ›  {f'<#{req}>' if req else '`off`'}",
+    ], footer="Change with /music defaultvolume · /music requestchannel · /247 · /autoplay · /loop"), ephemeral=True)
 
 
 @music.command(name="requestchannel", description="A channel where typing a song name plays it (empty = turn off)")
