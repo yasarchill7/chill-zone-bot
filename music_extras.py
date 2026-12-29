@@ -581,35 +581,30 @@ _STATS_BUILDERS = {"server": _stats_server, "leaderboard": _stats_leaderboard,
 
 class StatsView(discord.ui.View):
     def __init__(self, user, page):
-        super().__init__(timeout=600)
+        super().__init__(timeout=None)   # stays working after restarts (registered with add_view)
         self.user, self.message = user, None
         options = [discord.SelectOption(label=title, value=key, description=desc,
                                         emoji=_neon_emoji(icon, fb), default=key == page)
                    for key, (title, icon, fb, desc) in STATS_PAGES.items()]
-        self.menu = discord.ui.Select(placeholder="📊 Choose a stats page", options=options)
+        self.menu = discord.ui.Select(placeholder="Choose a stats page", options=options, custom_id="cz_music_stats_page")
         self.menu.callback = self.picked
         self.add_item(self.menu)
 
-    async def interaction_check(self, interaction):
-        if interaction.user.id == self.user.id:
-            return True
-        await interaction.response.send_message(embed=card("Type /stats to open your own stats.", ok=False),
-                                                ephemeral=True)
-        return False
-
     async def picked(self, interaction):
-        page = self.menu.values[0]
-        for option in self.menu.options:
-            option.default = option.value == page
-        await interaction.response.edit_message(embed=_STATS_BUILDERS[page](interaction.guild, self.user), view=self)
-
-    async def on_timeout(self):
-        self.menu.disabled = True
-        if self.message is not None:
-            try:
-                await self.message.edit(view=self)
-            except discord.HTTPException:
-                pass
+        page = (interaction.data.get("values") or ["server"])[0]
+        try:
+            embed = _STATS_BUILDERS.get(page, _stats_server)(interaction.guild, interaction.user)
+        except Exception as error:  # never leave the menu hanging
+            print(f"[music stats] {page} failed: {error!r}")
+            embed = card("Couldn't load that page right now. Try again.", ok=False)
+        fresh = StatsView(interaction.user, page)
+        if interaction.message is not None and interaction.message.flags.ephemeral is False \
+                and interaction.message.interaction_metadata is not None \
+                and interaction.message.interaction_metadata.user.id != interaction.user.id:
+            # someone else's card: show them their own copy instead of changing it
+            return await interaction.response.send_message(embed=embed, view=fresh, ephemeral=True,
+                                                           allowed_mentions=discord.AllowedMentions.none())
+        await interaction.response.edit_message(embed=embed, view=fresh, allowed_mentions=discord.AllowedMentions.none())
 
 
 @app_commands.command(name="stats", description="Music stats: server, leaderboard, top tracks, history")
@@ -1563,6 +1558,10 @@ def setup_music_extras(bot, bot_globals):
     if getattr(bot, "_chill_music_extras", False):
         return
     bot._chill_music_extras = True
+    try:
+        bot.add_view(StatsView(None, "server"))   # music stats menu keeps working after a restart
+    except Exception as error:
+        print(f"[music stats] persistent view not added: {error!r}")
 
     G = bot_globals
     _bot = bot
