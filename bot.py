@@ -2734,9 +2734,10 @@ STUDIO_PARTS = {
     "banner": ("cz_banner", "🌄", "Banner", "Changes the wide banner on the bot's profile"),
     "bio":    ("cz_bio",    "💬", "Bio",    "Changes the About Me text on the profile"),
     "name":   ("cz_name",   "🏷️", "Name",   "Changes the bot's nickname in this server"),
-    "reset":  ("cz_reset",  "🔄", "Reset",  "Brings back the default CHILL ZONE look"),
+    "match":  ("cz_server", "🏠", "Match this server", "Use this server's icon and banner as my avatar and banner"),
     "theme":  ("cz_gear",   "🎨", "Theme colour", "Neon colour of /help and Guardian panels in this server"),
     "status": ("cza_spark", "✨", "Bot Status", "Creator: status rotator + festival themes (every server)"),
+    "reset":  ("cz_reset",  "🔄", "Reset",  "Brings back the default CHILL ZONE look"),
 }
 RESET_PARTS = {
     "avatar": ("Avatar", "Back to the main CHILL ZONE avatar"),
@@ -2756,29 +2757,29 @@ def studio_footer(embed, text):
 
 def studio_embed(guild):
     me = guild.me
-    custom = lambda on: "`✦ Custom`" if on else "`Default`"
+    custom = lambda on: f"{neon_text('cz_spark', '✨')} Custom" if on else "Default"
     lines = [
-        f"{neon_text('cz_spark', '✨')}  **{fancy('BOT PROFILE STUDIO')}**",
-        "-# " + tiny("restyle chill zone bot for this server only"),
+        f"## {neon_text('cza_profile', '🎨')}  {fancy('BOT PROFILE STUDIO')}",
+        "-# " + tiny("my look in this server only"),
         "",
-        f"{neon_text('cz_avatar', '🖼️')}  **{fancy('Avatar')}**  ┃  {custom(me.guild_avatar)}",
-        f"{neon_text('cz_banner', '🌄')}  **{fancy('Banner')}**  ┃  {custom(getattr(me, 'guild_banner', None))}",
-        f"{neon_text('cz_name', '🏷️')}  **{fancy('Name')}**  ┃  `{me.display_name}`",
-        f"{neon_text('cz_bio', '💬')}  **{fancy('Bio')}**  ┃  `Server About Me`",
+        f"{neon_text('cz_avatar', '🖼️')}  **Avatar**  ›  {custom(me.guild_avatar)}",
+        f"{neon_text('cz_banner', '🌄')}  **Banner**  ›  {custom(getattr(me, 'guild_banner', None))}",
+        f"{neon_text('cz_name', '🏷️')}  **Name**  ›  {me.display_name}",
+        f"{neon_text('cz_bio', '💬')}  **Bio**  ›  server About Me",
         "",
-        f"{neon_text('cz_info', 'ℹ️')}  Pick an option from the menu below to change it.",
+        f"-# Pick what to change in the menu below  ·  or use `/bot avatar`, `/bot name`, `/bot match`…",
     ]
     embed = discord.Embed(description="\n".join(lines), color=STUDIO_COLOR)
     embed.set_thumbnail(url=me.display_avatar.url)
     banner = getattr(me, "guild_banner", None)
     if banner:
         embed.set_image(url=banner.url)
-    return studio_footer(embed, "CHILL ZONE  •  Bot Profile Studio  •  Manage Server only")
+    return studio_footer(embed, "Manage Server only")
 
 
 def result_embed(kind, user, guild, *, detail=None, image_url=None, parts=None):
     titles = {"avatar": "Avatar Updated", "banner": "Banner Updated", "bio": "Bio Updated",
-              "name": "Name Updated", "reset": "Profile Reset"}
+              "name": "Name Updated", "reset": "Profile Reset", "match": "Matched This Server"}
     emoji, fallback = STUDIO_PARTS[kind][:2]
     lines = [
         f"{neon_text(emoji, fallback)}  **{fancy(titles[kind])}**",
@@ -2789,6 +2790,8 @@ def result_embed(kind, user, guild, *, detail=None, image_url=None, parts=None):
         lines += ["> " + line if line.strip() else "> ⠀" for line in detail.splitlines()]
     elif kind == "name":
         lines.append(f"{neon_text('cz_spark', '✨')}  Now showing as  **{detail}**")
+    elif kind == "match":
+        lines.append(f"{neon_text('cz_server', '🏠')}  Avatar and banner now follow **{guild.name}**")
     elif kind == "reset":
         for key in parts:
             e, f = STUDIO_PARTS[key][:2]
@@ -2926,6 +2929,10 @@ class StudioView(discord.ui.View):
 
     async def picked(self, interaction):
         kind = self.menu.values[0]
+        if kind == "match":
+            await studio_match(interaction, self)
+            await self.refresh()
+            return
         if kind in ("theme", "status"):
             await guardian.studio_open(interaction, kind)
             await self.refresh()
@@ -2972,6 +2979,92 @@ async def botprofile(interaction: discord.Interaction):
             view.message = await interaction.original_response()
         except Exception:
             view.message = None
+
+
+async def studio_match(interaction, studio=None):
+    """Use the server's own icon and banner as the bot's avatar and banner here."""
+    g = interaction.guild
+    if g.icon is None and g.banner is None:
+        return await interaction.response.send_message(
+            embed=action_embed("This server has no icon or banner to copy yet.", ok=False), ephemeral=True)
+    if not await profile_gate(interaction):
+        return
+    await interaction.response.defer(thinking=True)
+    fields = {}
+    try:
+        if g.icon is not None:
+            fields["avatar"] = await asyncio.to_thread(image_to_data_uri, await g.icon.read(), True)
+        if g.banner is not None:
+            fields["banner"] = await asyncio.to_thread(image_to_data_uri, await g.banner.read(), False)
+    except Exception as exc:
+        PROFILE_COOLDOWN.pop(g.id, None)
+        return await interaction.followup.send(embed=action_embed(f"I couldn't copy the server pictures: {exc}", ok=False),
+                                               ephemeral=True)
+    await studio_apply(interaction, studio, "match", fields,
+                       image_url=g.icon.url if g.icon else (g.banner.url if g.banner else None))
+
+
+bot_group = discord.app_commands.Group(name="bot", description="My look in this server: avatar, banner, name, bio, theme",
+                                       guild_only=True, default_permissions=discord.Permissions(manage_guild=True))
+
+
+async def _bot_gate(interaction):
+    if not can_restyle(interaction.user):
+        await interaction.response.send_message(
+            embed=action_embed("You need the Manage Server permission to restyle the bot here.", ok=False), ephemeral=True)
+        return False
+    return True
+
+
+@bot_group.command(name="avatar", description="Upload a new avatar for me in this server")
+async def bot_avatar(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await interaction.response.send_modal(StudioImageModal(None, "avatar"))
+
+
+@bot_group.command(name="banner", description="Upload a new profile banner for me in this server")
+async def bot_banner(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await interaction.response.send_modal(StudioImageModal(None, "banner"))
+
+
+@bot_group.command(name="name", description="Change my nickname in this server")
+async def bot_name(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await interaction.response.send_modal(StudioTextModal(None, "name", current=interaction.guild.me.nick))
+
+
+@bot_group.command(name="bio", description="Change my About Me in this server")
+async def bot_bio(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await interaction.response.send_modal(StudioTextModal(None, "bio"))
+
+
+@bot_group.command(name="match", description="Use this server's icon and banner as my avatar and banner")
+async def bot_match(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await studio_match(interaction)
+
+
+@bot_group.command(name="theme", description="Neon colour of my panels in this server")
+async def bot_theme(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await guardian.studio_open(interaction, "theme")
+
+
+@bot_group.command(name="status", description="Creator: status rotator and festival themes")
+async def bot_status(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await guardian.studio_open(interaction, "status")
+
+
+@bot_group.command(name="reset", description="Bring back my default look in this server")
+async def bot_reset(interaction: discord.Interaction):
+    if await _bot_gate(interaction):
+        await interaction.response.send_modal(StudioResetModal(None))
+
+
+bot.tree.add_command(bot_group)
 
 
 # ---- /help : CHILL ZONE help centre --------------------------------------------
@@ -3023,7 +3116,7 @@ HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "engage": "general", "birthday": "general", "servertools": "general", "announce": "general",
     "giveaway": "general", "modmail": "moderation", "admin": "staff", "stats": "stats", "rank": "stats", "level": "stats", "game": "games", "fun": "fun", "love": "fun", "act": "fun", "meme": "fun",
     "controversy": "security",
-    "botprofile": "profile",
+    "botprofile": "profile", "bot": "profile", "goodbye": "greetings", "boost": "greetings", "invitetracker": "greetings",
     "ping": "general", "invite": "general", "help": "general", "userinfo": "general",
 }
 HELP_GENERAL = {"ping", "invite", "help"}
@@ -3036,8 +3129,11 @@ HELP_MAIN_PANELS = {          # category -> (command, what the big panel does), 
               ("mod setup", "Staff & admin roles, mod log channel, appeals, DMs and warn rules")],
     "automod": ("automod setup", "Quick panel · every filter, action and ignore list in one place"),
     "logs": ("logs setup", "Quick panel · auto-create every log channel, pick events and the ignore list"),
-    "greetings": [("welcome setup", "Quick panel · welcome message, GIF, buttons, leave, boost and invites"),
+    "greetings": [("welcome setup", "Welcome message, GIF, buttons, avatar and ping"),
+                  ("goodbye setup", "Leave message when someone leaves"),
+                  ("invitetracker", "Who invited who, invite log, bonus invites"),
                   ("bump setup", "DISBOARD bump reminder · channel, ping role, thank-you message")],
+    "profile": ("botprofile", "Bot Profile Studio · avatar, banner, name, bio, match this server, theme"),
 }
 _help_ids = {}                # guild id (0 = global) -> {command name: id}, for clickable commands
 COMMAND_STATS_FILE = "command_stats.json"

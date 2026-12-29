@@ -220,31 +220,35 @@ class SettingsPanel(discord.ui.LayoutView):
         last = g.get("last_bump")
         status = (f"Last bump <t:{int(last)}:R>  ·  next <t:{int(last + COOLDOWN)}:R>" if last
                   else "No bump seen yet  ·  type DISBOARD's **/bump** once to start the timer")
-        box.add_item(T(f"{ui.icon('cz_timer', '🕒')}  {status}"))
+        box.add_item(T(f"{ui.icon('cz_timer', '🕒')}  **Status**  ›  {status}"))
         box.add_item(gap(True))
-        box.add_item(T(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Bump channel')}**\n-# Where reminders go  ·  empty = where /bump was used"))
+        box.add_item(T(f"{ui.icon('cz_hash', '#️⃣')}  **{ui.fancy('Bump channel')}**\nWhere reminders go  ·  empty = where /bump was used"))
         ch = discord.ui.ChannelSelect(placeholder="Pick the bump channel…", min_values=0, max_values=1,
                                       channel_types=[discord.ChannelType.text],
                                       default_values=[discord.Object(id=g["channel"])] if g.get("channel") else [])
         ch.callback = self.setter("channel")
         box.add_item(discord.ui.ActionRow(ch))
-        box.add_item(T(f"{ui.icon('cz_mention', '🔔')}  **{ui.fancy('Ping role')}**\n-# Pinged when it's time to bump"))
+        box.add_item(gap(True))
+        box.add_item(T(f"{ui.icon('cz_mention', '🔔')}  **{ui.fancy('Ping role')}**\nPinged when it's time to bump"))
         role = discord.ui.RoleSelect(placeholder="Pick a role to ping (empty = no ping)…", min_values=0, max_values=1,
                                      default_values=[discord.Object(id=g["role"])] if g.get("role") else [])
         role.callback = self.setter("role")
         box.add_item(discord.ui.ActionRow(role))
         box.add_item(gap(True))
         box.add_item(discord.ui.Section(
-            T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('Messages')}**\n-# {g['thanks'][:70]}…\n-# {g['remind'][:70]}…"),
+            T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('Messages')}**\n"
+              f"{ui.icon('cz_like', '💖')}  Thank-you  ›  {g['thanks'].splitlines()[0][:40]}\n"
+              f"{ui.icon('cz_timer', '⏰')}  Reminder  ›  {g['remind'].splitlines()[0][:40]}"),
             accessory=self.button("Edit", discord.ButtonStyle.secondary, self.edit, ui.emoji("cz_pencil", "✏️"))))
         top = sorted(g["counts"].items(), key=lambda kv: kv[1], reverse=True)[:5]
         medals = ["🥇", "🥈", "🥉", "4.", "5."]
-        board = "  ".join(f"{medals[i]} <@{uid}> `{n}`" for i, (uid, n) in enumerate(top)) or "-# Nobody yet"
+        board = "\n".join(f"{medals[i]}  <@{uid}>  ›  `{n}`" for i, (uid, n) in enumerate(top)) or "Nobody yet"
         box.add_item(gap(True))
         box.add_item(T(f"{ui.icon('cz_crown', '🏆')}  **{ui.fancy('Top bumpers')}**\n{board}"))
+        box.add_item(gap(True))
         box.add_item(discord.ui.ActionRow(
-            self.button("Send reminder now", discord.ButtonStyle.primary, self.test, ui.emoji("cz_timer", "⏰")),
-            self.button("Reset counts", discord.ButtonStyle.danger, self.reset, ui.emoji("cz_reset", "🔄"))))
+            self.button("Remind now", discord.ButtonStyle.primary, self.test, ui.emoji("cz_timer", "⏰")),
+            self.button("Reset", discord.ButtonStyle.danger, self.reset, ui.emoji("cz_reset", "🔄"))))
         box.add_item(T("-# Bots can't run DISBOARD's /bump  ·  a member types it, I do the rest"))
         self.add_item(box)
         return self
@@ -306,8 +310,25 @@ class SettingsPanel(discord.ui.LayoutView):
         await self.redraw(inter)
 
 
-bump_g = app_commands.Group(name="bump", description="DISBOARD bump reminder", guild_only=True,
-                            default_permissions=discord.Permissions(manage_guild=True))
+bump_g = app_commands.Group(name="bump", description="DISBOARD bump reminder and leaderboard", guild_only=True)
+
+
+@bump_g.command(name="leaderboard", description="Top bumpers of this server")
+async def bump_board(inter: discord.Interaction):
+    g = gcfg(inter.guild.id)
+    top = sorted(g["counts"].items(), key=lambda kv: kv[1], reverse=True)[:10]
+    medals = ["🥇", "🥈", "🥉"] + [f"`{i}.`" for i in range(4, 11)]
+    rows = [f"{medals[i]}  <@{uid}>  ›  `{n}` bump{'s' if n != 1 else ''}" for i, (uid, n) in enumerate(top)]
+    mine = g["counts"].get(str(inter.user.id), 0)
+    last = g.get("last_bump")
+    view = ui.neon_view(inter.guild, "cz_crown", "🏆", "Bump Leaderboard", "who keeps the server on top", [
+        "\n".join(rows) if rows else "Nobody has bumped yet  ·  type DISBOARD's **/bump** to start",
+        None,
+        f"{ui.icon('cz_user', '👤')}  **You**  ›  `{mine}`\n"
+        f"{ui.icon('cz_list', '📋')}  **Total**  ›  `{sum(g['counts'].values())}`"
+        + (f"\n{ui.icon('cz_timer', '⏰')}  **Next bump**  ›  <t:{int(last + COOLDOWN)}:R>" if last else ""),
+    ])
+    await inter.response.send_message(view=view, allowed_mentions=NO_PINGS)
 
 
 @bump_g.command(name="setup", description="DISBOARD bump reminder: channel, ping role, thank-you message")

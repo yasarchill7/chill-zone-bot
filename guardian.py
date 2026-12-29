@@ -1203,7 +1203,8 @@ class StatusPanel(discord.ui.LayoutView):
         def tog(key, label, sub):
             on = b[key]
             btn = discord.ui.Button(label="ON" if on else "OFF", style=discord.ButtonStyle.success if on
-                                    else discord.ButtonStyle.secondary)
+                                    else discord.ButtonStyle.secondary,
+                                    emoji=ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))
 
             async def cb(inter):
                 b[key] = not b[key]
@@ -1211,16 +1212,20 @@ class StatusPanel(discord.ui.LayoutView):
                 self.build()
                 await inter.response.edit_message(view=self)
             btn.callback = cb
-            return discord.ui.Section(T(f"**{label}**\n-# {sub}"), accessory=btn)
-        box.add_item(tog("rotate", "🔁 Status rotator", f"Changes every **{b['every']}s**  ·  "
-                         "start a line with Listening to / Watching / Playing"))
-        box.add_item(T("\n".join(f"-# `{i + 1}` {fill(s)[:80]}" for i, s in enumerate(b["statuses"][:10]))
+            return discord.ui.Section(T(f"{label}\n{sub}"), accessory=btn)
+        box.add_item(tog("rotate", f"{ui.icon('cz_reset', '🔁')}  **{ui.fancy('Status rotator')}**",
+                         f"Changes every `{b['every']}s`"))
+        box.add_item(T("\n".join(f"{ui.icon('cz_dot', '•')}  {fill(s)[:80]}" for s in b["statuses"][:10])
                        or "-# No statuses"))
-        box.add_item(tog("festival", "🎉 Festival themes",
-                         "On these days the status changes · put festival_media/MM-DD.png to change the avatar too"))
-        box.add_item(T("\n".join(f"-# `{d}` {t}" for d, t in sorted(b["festivals"].items())[:12])))
-        e1 = discord.ui.Button(label="Edit statuses", emoji="✏️", style=discord.ButtonStyle.primary)
-        e2 = discord.ui.Button(label="Edit festivals", emoji="🎉", style=discord.ButtonStyle.secondary)
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
+        box.add_item(tog("festival", f"{ui.icon('cz_spark', '🎉')}  **{ui.fancy('Festival themes')}**",
+                         "The status changes on these days"))
+        box.add_item(T("\n".join(f"`{d}`  ›  {t}" for d, t in sorted(b["festivals"].items())[:12])))
+        box.add_item(T("-# Put festival_media/MM-DD.png to change the avatar too  ·  "
+                       "start a status with Listening to / Watching / Playing"))
+        box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
+        e1 = discord.ui.Button(label="Edit statuses", emoji=ui.emoji("cz_pencil", "✏️"), style=discord.ButtonStyle.primary)
+        e2 = discord.ui.Button(label="Edit festivals", emoji=ui.emoji("cz_spark", "🎉"), style=discord.ButtonStyle.secondary)
         e1.callback = lambda i: i.response.send_modal(StatusModal(self, "statuses"))
         e2.callback = lambda i: i.response.send_modal(StatusModal(self, "festivals"))
         box.add_item(discord.ui.ActionRow(e1, e2))

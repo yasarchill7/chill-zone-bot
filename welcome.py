@@ -480,8 +480,13 @@ def setup_welcome(bot, card_maker=None):
             self.clear_items()
             g, c = self.guild, C(self.guild.id)
 
+            HEAD_ICONS = {"Welcome channel": ("cz_hash", "#️⃣"), "Picture / GIF": ("cz_image", "🖼️"),
+                          "Buttons": ("cz_link", "🔗"), "Member's avatar": ("cz_avatar", "🖼️"),
+                          "Ping the new member": ("cz_mention", "🔔")}
+
             def head(name, sub):
-                return f"**{name}**\n-# {sub}"
+                e, f = HEAD_ICONS.get(name, ("cz_spark", "✨"))
+                return f"{ui.icon(e, f)}  **{ui.fancy(name)}**\n{sub}"
 
             def sample(text):
                 """The saved text with the tags filled in, so the panel reads like the real message."""
@@ -495,7 +500,7 @@ def setup_welcome(bot, card_maker=None):
 
             box = discord.ui.Container(accent_colour=colour_of(c))
             box.add_item(discord.ui.Section(
-                T(f"## {ui.icon('cz_join', '👋')}  Welcome Setup\n-# Greet every new member of {g.name}"),
+                T(f"## {ui.icon('cz_join', '👋')}  {ui.fancy('WELCOME SETUP')}\n-# {ui.tiny('greet every new member')}"),
                 accessory=toggle(c["enabled"], self.flip("enabled", "Welcome Messages"))))
             box.add_item(gap(True))
 
@@ -515,7 +520,7 @@ def setup_welcome(bot, card_maker=None):
             if len(body) > 300:
                 body = body[:300] + "…"
             box.add_item(discord.ui.Section(
-                T(f"**Message**\n-# What the new member sees\n\n**{sample(c['title'])[:90]}**\n{body}"),
+                T(f"{ui.icon('cz_pencil', '✏️')}  **{ui.fancy('Message')}**\nWhat the new member sees\n\n**{sample(c['title'])[:90]}**\n{body}"),
                 accessory=make_button("Edit", discord.ButtonStyle.secondary, self.edit_message, ui.emoji("cz_pencil", "✏️"))))
             box.add_item(gap(True))
 
@@ -533,8 +538,8 @@ def setup_welcome(bot, card_maker=None):
 
             # buttons
             box.add_item(discord.ui.Section(
-                T(head("Buttons", f"📜 {c['rules_label']}   ·   📢 {c['announce_label']}\n"
-                                  "-# Pick a channel for each  ·  leave it empty to hide the button")),
+                T(head("Buttons", f"{ui.icon('cz_scroll', '📜')} {c['rules_label']}   ·   {ui.icon('cz_megaphone', '📢')} {c['announce_label']}\n"
+                                  "-# Empty channel = button hidden")),
                 accessory=make_button("Rename", discord.ButtonStyle.secondary, self.edit_buttons, ui.emoji("cz_pencil", "✏️"))))
             for key, holder, title in (("rules_channel", "📜  Rules channel…", "Rules Button Set"),
                                        ("announce_channel", "📢  Announcements channel…", "Announcements Button Set")):
@@ -557,7 +562,7 @@ def setup_welcome(bot, card_maker=None):
             box.add_item(discord.ui.ActionRow(
                 make_button("Preview", discord.ButtonStyle.primary, self.preview, ui.emoji("cz_spark", "✨")),
                 make_button("Send test", discord.ButtonStyle.secondary, self.test, ui.emoji("cz_mail", "📨")),
-                make_button("Leave · Boost · Invites", discord.ButtonStyle.secondary, self.extras,
+                make_button("Goodbye · Boost · Invites", discord.ButtonStyle.secondary, self.extras,
                             ui.emoji("cz_boost", "💎")),
                 make_button("Reset", discord.ButtonStyle.danger, self.reset, ui.emoji("cz_reset", "🔄"))))
             self.add_item(box)
@@ -735,25 +740,32 @@ def setup_welcome(bot, card_maker=None):
                 f"**`{real_invites(inter.guild.id, self.user_id)}`**"], inter.user, ui.GREEN),
                 ephemeral=True, allowed_mentions=NO_PINGS)
 
+    EXTRA_HEAD = {None: ("cz_boost", "💎", "GOODBYE · BOOST · INVITES", "more greetings"),
+                  "leave": ("cz_leave", "📤", "GOODBYE SETUP", "a message when someone leaves"),
+                  "boost": ("cz_boost", "💎", "BOOST SETUP", "a thank-you when someone boosts"),
+                  "invites": ("cz_mail", "📨", "INVITE TRACKER", "who invited who")}
+
     class ExtrasPanel(discord.ui.LayoutView):
-        def __init__(self, guild):
+        def __init__(self, guild, only=None):
             super().__init__(timeout=900)
-            self.guild = guild
+            self.guild, self.only = guild, only
             self.build()
 
         def build(self):
             self.clear_items()
             c = C(self.guild.id)
-            box = discord.ui.Container(accent_colour=ui.BLUE)
-            box.add_item(T(f"## {ui.icon('cz_boost', '💎')}  {ui.fancy('LEAVE · BOOST · INVITES')}\n"
-                           f"-# {ui.tiny('more greetings for')} {self.guild.name}"))
+            box = discord.ui.Container(accent_colour=ui.accent(self.guild) if hasattr(ui, "accent") else ui.BLUE)
+            he, hf, ht, hs = EXTRA_HEAD[self.only]
+            box.add_item(T(f"## {ui.icon(he, hf)}  {ui.fancy(ht)}\n-# {ui.tiny(hs)}"))
             for key, icon, fb, name, sub_, tags in (
-                    ("leave", "cz_leave", "👋", "Leave message", "When someone leaves the server", "{name} {server} {count}"),
-                    ("boost", "cz_boost", "💎", "Boost message", "When someone boosts the server", "{user} {server} {boosts}")):
+                    ("leave", "cz_leave", "📤", "Goodbye message", "When someone leaves", "{name} {server} {count}"),
+                    ("boost", "cz_boost", "💎", "Boost message", "When someone boosts", "{user} {server} {boosts}")):
+                if self.only not in (None, key):
+                    continue
                 box.add_item(gap(True))
                 text = c[f"{key}_text"].replace("\n", " ")
                 box.add_item(discord.ui.Section(
-                    T(f"{ui.icon(icon, fb)}  **{ui.fancy(name)}**\n-# {sub_}\n> {text[:150]}"),
+                    T(f"{ui.icon(icon, fb)}  **{ui.fancy(name)}**\n{sub_}\n> {text[:150]}"),
                     accessory=toggle(c.get(f"{key}_on"), self.flipper(f"{key}_on", name))))
                 pick = discord.ui.ChannelSelect(placeholder=f"Channel (empty = welcome channel)…", min_values=0,
                                                 max_values=1, channel_types=[discord.ChannelType.text,
@@ -765,11 +777,14 @@ def setup_welcome(bot, card_maker=None):
                 box.add_item(discord.ui.ActionRow(make_button(f"Edit {name.lower()}", discord.ButtonStyle.secondary,
                                                               self.editor(f"{key}_text", name, tags),
                                                               ui.emoji("cz_pencil", "✏️"))))
+            if self.only not in (None, "invites"):
+                self.add_item(box)
+                return self
             box.add_item(gap(True))
             box.add_item(discord.ui.Section(
                 T(f"{ui.icon('cz_mail', '📨')}  **{ui.fancy('Invite tracker')}**\n"
-                  "-# Remembers who invited who  ·  `{inviter}` and `{invites}` work in the welcome message  ·  "
-                  "`/stats invites` shows the board"),
+                  "Remembers who invited who\n"
+                  "-# `{inviter}` and `{invites}` work in the welcome message  ·  `/invites` shows the board"),
                 accessory=toggle(c.get("invites_on"), self.flipper("invites_on", "Invite Tracker"))))
             log = discord.ui.ChannelSelect(placeholder="Invite log channel (optional)…", min_values=0, max_values=1,
                                            channel_types=[discord.ChannelType.text],
@@ -782,8 +797,8 @@ def setup_welcome(bot, card_maker=None):
             box.add_item(discord.ui.ActionRow(bonus))
             box.add_item(discord.ui.ActionRow(make_button("Reset all invites", discord.ButtonStyle.danger, self.reset_invites,
                                                           ui.emoji("cz_reset", "🔄"))))
-            box.add_item(T("-# The invite tracker needs the **Manage Server** permission to read invites  ·  "
-                           "bonus can be negative to take invites away"))
+            box.add_item(gap(True))
+            box.add_item(T("-# I need **Manage Server** to read invites  ·  a negative bonus takes invites away"))
             self.add_item(box)
             return self
 
@@ -996,5 +1011,33 @@ def setup_welcome(bot, card_maker=None):
         await inter.response.send_message(embed=ui.footer(discord.Embed(description="\n".join(lines), color=ui.BLUE),
                                                           "CHILL ZONE  •  Greetings"), ephemeral=True, allowed_mentions=NO_PINGS)
 
+    async def open_extra(inter, only):
+        if not await guard(inter):
+            return
+        await inter.response.send_message(view=ExtrasPanel(inter.guild, only), allowed_mentions=NO_PINGS)
+
+    goodbye_group = app_commands.Group(name="goodbye", description="Goodbye message when someone leaves", guild_only=True,
+                                       default_permissions=discord.Permissions(manage_guild=True))
+
+    @goodbye_group.command(name="setup", description="Goodbye message: on/off, channel and text")
+    async def goodbye_setup(inter: discord.Interaction):
+        await open_extra(inter, "leave")
+
+    boost_group = app_commands.Group(name="boost", description="Thank-you message when someone boosts", guild_only=True,
+                                     default_permissions=discord.Permissions(manage_guild=True))
+
+    @boost_group.command(name="setup", description="Boost message: on/off, channel and text")
+    async def boost_setup(inter: discord.Interaction):
+        await open_extra(inter, "boost")
+
+    @app_commands.command(name="invitetracker", description="Invite tracker: on/off, invite log, bonus invites")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    async def invitetracker(inter: discord.Interaction):
+        await open_extra(inter, "invites")
+
     bot.tree.add_command(welcome_group)
+    bot.tree.add_command(goodbye_group)
+    bot.tree.add_command(boost_group)
+    bot.tree.add_command(invitetracker)
     print("👋 CHILL ZONE Welcome Setup loaded.")
