@@ -952,7 +952,9 @@ def setup_welcome(bot, card_maker=None):
 
     @welcome_group.command(name="leave", description="Goodbye message when someone leaves")
     @app_commands.describe(state="on or off", channel="Where to post it (default: the welcome channel)")
-    async def w_leave(inter: discord.Interaction, state: Literal["on", "off"], channel: Optional[discord.TextChannel] = None):
+    async def w_leave(inter: discord.Interaction, state: Optional[Literal["on", "off"]] = None, channel: Optional[discord.TextChannel] = None):
+        if state is None:
+            return await open_extra(inter, "leave")
         if not await guard(inter):
             return
         c = C(inter.guild.id)
@@ -967,7 +969,9 @@ def setup_welcome(bot, card_maker=None):
 
     @welcome_group.command(name="boost", description="Thank-you message when someone boosts")
     @app_commands.describe(state="on or off", channel="Where to post it (default: the welcome channel)")
-    async def w_boost(inter: discord.Interaction, state: Literal["on", "off"], channel: Optional[discord.TextChannel] = None):
+    async def w_boost(inter: discord.Interaction, state: Optional[Literal["on", "off"]] = None, channel: Optional[discord.TextChannel] = None):
+        if state is None:
+            return await open_extra(inter, "boost")
         if not await guard(inter):
             return
         c = C(inter.guild.id)
@@ -982,7 +986,9 @@ def setup_welcome(bot, card_maker=None):
 
     @welcome_group.command(name="invitetracker", description="Track who invited who ({inviter} in the welcome message)")
     @app_commands.describe(state="on or off", log="Channel that shows who invited each new member (optional)")
-    async def w_invites(inter: discord.Interaction, state: Literal["on", "off"], log: Optional[discord.TextChannel] = None):
+    async def w_invites(inter: discord.Interaction, state: Optional[Literal["on", "off"]] = None, log: Optional[discord.TextChannel] = None):
+        if state is None:
+            return await open_extra(inter, "invites")
         if not await guard(inter):
             return
         c = C(inter.guild.id)
@@ -1016,28 +1022,5 @@ def setup_welcome(bot, card_maker=None):
             return
         await inter.response.send_message(view=ExtrasPanel(inter.guild, only), allowed_mentions=NO_PINGS)
 
-    goodbye_group = app_commands.Group(name="goodbye", description="Goodbye message when someone leaves", guild_only=True,
-                                       default_permissions=discord.Permissions(manage_guild=True))
-
-    @goodbye_group.command(name="setup", description="Goodbye message: on/off, channel and text")
-    async def goodbye_setup(inter: discord.Interaction):
-        await open_extra(inter, "leave")
-
-    boost_group = app_commands.Group(name="boost", description="Thank-you message when someone boosts", guild_only=True,
-                                     default_permissions=discord.Permissions(manage_guild=True))
-
-    @boost_group.command(name="setup", description="Boost message: on/off, channel and text")
-    async def boost_setup(inter: discord.Interaction):
-        await open_extra(inter, "boost")
-
-    @app_commands.command(name="invitetracker", description="Invite tracker: on/off, invite log, bonus invites")
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_guild=True)
-    async def invitetracker(inter: discord.Interaction):
-        await open_extra(inter, "invites")
-
     bot.tree.add_command(welcome_group)
-    bot.tree.add_command(goodbye_group)
-    bot.tree.add_command(boost_group)
-    bot.tree.add_command(invitetracker)
     print("👋 CHILL ZONE Welcome Setup loaded.")

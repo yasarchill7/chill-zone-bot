@@ -2767,7 +2767,7 @@ def studio_embed(guild):
         f"{neon_text('cz_name', '🏷️')}  **Name**  ›  {me.display_name}",
         f"{neon_text('cz_bio', '💬')}  **Bio**  ›  server About Me",
         "",
-        f"-# Pick what to change in the menu below  ·  or use `/bot avatar`, `/bot name`, `/bot match`…",
+        f"-# Pick what to change in the menu below  ·  or `/bot avatar`, `/bot name`, `/bot match`…",
     ]
     embed = discord.Embed(description="\n".join(lines), color=STUDIO_COLOR)
     embed.set_thumbnail(url=me.display_avatar.url)
@@ -2956,13 +2956,10 @@ class StudioView(discord.ui.View):
 
     async def on_timeout(self):
         self.menu.disabled = True
-        self.menu.placeholder = "Studio closed  •  use /botprofile again"
+        self.menu.placeholder = "Studio closed  •  use /bot studio again"
         await self.refresh()
 
 
-@bot.tree.command(name="botprofile", description="Open the Bot Profile Studio: avatar, banner, bio, name, reset")
-@discord.app_commands.guild_only()
-@discord.app_commands.default_permissions(manage_guild=True)
 async def botprofile(interaction: discord.Interaction):
     if interaction.guild is None:
         return await interaction.response.send_message(embed=action_embed("Use this inside a server.", ok=False), ephemeral=True)
@@ -3064,6 +3061,11 @@ async def bot_reset(interaction: discord.Interaction):
         await interaction.response.send_modal(StudioResetModal(None))
 
 
+@bot_group.command(name="studio", description="Open the Bot Profile Studio: avatar, banner, bio, name, match, theme")
+async def bot_studio(interaction: discord.Interaction):
+    await botprofile(interaction)
+
+
 bot.tree.add_command(bot_group)
 
 
@@ -3116,7 +3118,7 @@ HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "engage": "general", "birthday": "general", "servertools": "general", "announce": "general",
     "giveaway": "general", "modmail": "moderation", "admin": "staff", "stats": "stats", "rank": "stats", "level": "stats", "game": "games", "fun": "fun", "love": "fun", "act": "fun", "meme": "fun",
     "controversy": "security",
-    "botprofile": "profile", "bot": "profile", "goodbye": "greetings", "boost": "greetings", "invitetracker": "greetings",
+    "botprofile": "profile", "bot": "profile",
     "ping": "general", "invite": "general", "help": "general", "userinfo": "general",
 }
 HELP_GENERAL = {"ping", "invite", "help"}
@@ -3130,10 +3132,10 @@ HELP_MAIN_PANELS = {          # category -> (command, what the big panel does), 
     "automod": ("automod setup", "Quick panel · every filter, action and ignore list in one place"),
     "logs": ("logs setup", "Quick panel · auto-create every log channel, pick events and the ignore list"),
     "greetings": [("welcome setup", "Welcome message, GIF, buttons, avatar and ping"),
-                  ("goodbye setup", "Leave message when someone leaves"),
-                  ("invitetracker", "Who invited who, invite log, bonus invites"),
+                  ("welcome leave", "Goodbye message when someone leaves"),
+                  ("welcome invitetracker", "Who invited who, invite log, bonus invites"),
                   ("bump setup", "DISBOARD bump reminder · channel, ping role, thank-you message")],
-    "profile": ("botprofile", "Bot Profile Studio · avatar, banner, name, bio, match this server, theme"),
+    "profile": ("bot studio", "Bot Profile Studio · avatar, banner, name, bio, match this server, theme"),
 }
 _help_ids = {}                # guild id (0 = global) -> {command name: id}, for clickable commands
 COMMAND_STATS_FILE = "command_stats.json"
