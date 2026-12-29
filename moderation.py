@@ -2752,7 +2752,7 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
             box = discord.ui.Container(accent_colour=ui.BLUE)
             box.add_item(discord.ui.Section(
                 T(f"## {ui.icon('cz_gear', '⚙️')}  {ui.fancy('MOD SETUP')}\n"
-                  f"-# {ui.tiny('moderation settings for')} {self.guild.name}"),
+                  f"-# {ui.tiny('moderation settings')}"),
                 accessory=make_button("ON" if on else "OFF",
                                       discord.ButtonStyle.success if on else discord.ButtonStyle.secondary,
                                       self.toggle_module, ui.emoji("cz_on" if on else "cz_off", "🟢" if on else "🔴"))))
@@ -2765,7 +2765,8 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
                 note = f"<#{current}>" if current else ("audit channel (default)"
                                                          if key == "log_channel" and self.guild.id == home_guild_id
                                                          else "not set")
-                box.add_item(T(f"{ui.icon(icon_name, fallback)}  **{ui.fancy(title)}**  ·  {note}\n-# {sub}"))
+                box.add_item(T(f"{ui.icon(icon_name, fallback)}  **{ui.fancy(title)}**\n{sub}"
+                               + ("" if current else f"  ·  `{note}`")))
                 pick = discord.ui.ChannelSelect(placeholder=placeholder, min_values=0, max_values=1,
                                                 channel_types=[discord.ChannelType.text],
                                                 default_values=[discord.Object(id=current)] if current else [])
@@ -2774,45 +2775,45 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
 
             def role_row(key, title, sub, icon_name, fallback, placeholder):
                 current = c.get(key)
-                box.add_item(T(f"{ui.icon(icon_name, fallback)}  **{ui.fancy(title)}**  ·  "
-                               f"{f'<@&{current}>' if current else 'not set'}\n-# {sub}"))
+                box.add_item(T(f"{ui.icon(icon_name, fallback)}  **{ui.fancy(title)}**\n{sub}"))
                 pick = discord.ui.RoleSelect(placeholder=placeholder, min_values=0, max_values=1,
                                              default_values=[discord.Object(id=current)] if current else [])
                 pick.callback = self.setter(key, title, "role")
                 box.add_item(discord.ui.ActionRow(pick))
 
-            channel_row("log_channel", "Mod log channel", "Where every warn, ban, timeout and AutoMod action is posted",
+            channel_row("log_channel", "Mod log", "Every warn, ban, timeout and AutoMod action",
                         "cz_list", "📜", "Choose the mod-log channel…")
+            box.add_item(gap(True))
             role_row("staff_role", "Staff role", "Can warn, mute, timeout, kick and purge",
                      "cz_shield", "🛡️", "Choose the staff role…")
-            role_row("admin_role", "Admin role", "Can use every moderation command  ·  only the owner can change this",
+            role_row("admin_role", "Admin role", "Every moderation command  ·  owner sets this",
                      "cz_crown", "👑", "Choose the admin role…")
-            channel_row("appeal_channel", "Appeal channel", "Where punished members can ask to be forgiven",
+            box.add_item(gap(True))
+            channel_row("appeal_channel", "Appeal channel", "Where punished members ask to be forgiven",
                         "cz_mail", "📨", "Choose the appeal channel…")
-            box.add_item(gap())
+            box.add_item(gap(True))
 
             dm = c.get("dm", True)
             box.add_item(discord.ui.Section(
-                T(f"{ui.icon('cz_user', '✉️')}  **{ui.fancy('DM punished members')}**  ·  {'ON' if dm else 'OFF'}\n"
-                  "-# They get a DM with the reason and case number"),
+                T(f"{ui.icon('cz_user', '✉️')}  **{ui.fancy('DM punished members')}**\n"
+                  "Reason and case number by DM"),
                 accessory=make_button("ON" if dm else "OFF",
                                       discord.ButtonStyle.success if dm else discord.ButtonStyle.secondary,
                                       self.toggle_dm, ui.emoji("cz_on" if dm else "cz_off", "🟢" if dm else "🔴"))))
             ab = c.get("appeal_button", True)
             box.add_item(discord.ui.Section(
-                T(f"{ui.icon('cz_mail', '📨')}  **{ui.fancy('Appeal button')}**  ·  {'ON' if ab else 'OFF'}\n"
-                  "-# Bans, timeouts and warnings come with an Appeal button in the DM. "
-                  "Appeals land in the appeal channel with Approve / Reject"),
+                T(f"{ui.icon('cz_mail', '📨')}  **{ui.fancy('Appeal button')}**\n"
+                  "In that DM  ·  appeals go to the appeal channel"),
                 accessory=make_button("ON" if ab else "OFF",
                                       discord.ButtonStyle.success if ab else discord.ButtonStyle.secondary,
                                       self.toggle_appeal, ui.emoji("cz_on" if ab else "cz_off", "🟢" if ab else "🔴"))))
-            box.add_item(gap())
+            box.add_item(gap(True))
             box.add_item(discord.ui.Section(
-                T(f"{ui.icon('cz_warn', '⚖️')}  **{ui.fancy('Warn rules')}**  ·  warnings expire after "
-                  f"`{c['warn_expiry_days']}` days\n{rules_text(c)}\n-# Automatic punishment when warnings add up"),
+                T(f"{ui.icon('cz_warn', '⚖️')}  **{ui.fancy('Warn rules')}**\n{rules_text(c)}\n"
+                  f"{ui.icon('cz_timer', '⏱️')}  Expire after  ›  `{c['warn_expiry_days']} days`"),
                 accessory=make_button("Edit", discord.ButtonStyle.secondary, self.edit_rules, ui.emoji("cz_gear", "⚙️"))))
             box.add_item(gap(True))
-            box.add_item(T("-# CHILL ZONE  •  Mod Setup  •  Manage Server only"))
+            box.add_item(T("-# Manage Server only"))
             self.add_item(box)
             return self
 

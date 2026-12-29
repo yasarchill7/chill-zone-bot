@@ -1151,8 +1151,7 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
         return ui.state(on)
 
     def card(inter, e, f, title, lines, color=None):
-        return ui.done_card(e, f, title, [*lines, "-# Same setting as /security, so the panel shows it too"],
-                            inter.user, color)
+        return ui.done_card(e, f, title, [*lines, "-# Also shown in /security setup"], inter.user, color)
 
     def status_card(e, f, title, rows_, foot="Change everything in one place with /security"):
         body = [f"{ui.icon(e, f)}  **{ui.fancy(title)}**", ""]
@@ -1167,8 +1166,10 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
     @app_commands.describe(action="on = lock all text channels, off = restore them")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
-    async def lockdown_cmd(inter, action: Literal["on", "off"]):
+    async def lockdown_cmd(inter, action: Optional[Literal["on", "off"]] = None):
         if not allowed(inter): return await denied(inter)
+        if action is None:
+            return await open_security_page(inter, "settings")
         await inter.response.defer(ephemeral=True)
         if action == "on":
             ok = await lockdown(inter.guild, f"manual request by {inter.user}")
@@ -1192,9 +1193,11 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
                                   guild_only=True, default_permissions=discord.Permissions(manage_guild=True))
 
     @antiraid.command(name="toggle", description="Turn anti-raid on or off")
-    async def ar_toggle(inter, state: Literal["enable", "disable"]):
+    async def ar_toggle(inter, state: Optional[Literal["enable", "disable"]] = None):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not allowed(inter): return await denied(inter)
+        if state is None:
+            return await open_security_page(inter, "raid")
         config["anti_raid"] = state == "enable"; save()
         on = config["anti_raid"]
         await inter.response.send_message(embed=card(inter, "cz_raid", "🚨", f"Anti-Raid {'On' if on else 'Off'}", [
@@ -1204,6 +1207,7 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
     async def ar_status(inter):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not allowed(inter): return await denied(inter)
+        return await open_security_page(inter, "raid")
         days = int(config.get("raid_new_account_days") or 0)
         await inter.response.send_message(embed=status_card("cz_raid", "🚨", "Anti-Raid", [
             ("cz_on", "🟢", "Status", sw(config["anti_raid"])),
@@ -1216,10 +1220,12 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
         ]), ephemeral=True)
 
     @antiraid.command(name="threshold", description="How many joins in how many seconds counts as a raid")
-    async def ar_threshold(inter, joins: app_commands.Range[int, 3, 100],
-                           seconds: app_commands.Range[int, 5, 600]):
+    async def ar_threshold(inter, joins: Optional[app_commands.Range[int, 3, 100]] = None,
+                           seconds: Optional[app_commands.Range[int, 5, 600]] = None):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not allowed(inter): return await denied(inter)
+        if joins is None or seconds is None:
+            return await open_security_page(inter, "raid")
         config["thresholds"]["Suspicious Joins"] = joins
         config["raid_window_seconds"] = seconds; save()
         await inter.response.send_message(embed=card(inter, "cz_gauge", "📊", "Raid Limit Set", [
@@ -1229,9 +1235,11 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
     @antiraid.command(name="action", description="What to do when a raid is detected")
     @app_commands.describe(action="alert = warn the mods, lockdown = lock channels, kick/ban = remove the raiders, "
                                   "jail = send them to Controversy")
-    async def ar_action(inter, action: Literal["alert", "lockdown", "kick", "ban", "jail"]):
+    async def ar_action(inter, action: Optional[Literal["alert", "lockdown", "kick", "ban", "jail"]] = None):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not allowed(inter): return await denied(inter)
+        if action is None:
+            return await open_security_page(inter, "raid")
         config["raid_action"] = action; save()
         await inter.response.send_message(embed=card(inter, "cz_gavel", "🔨", "Raid Punishment Set", [
             f"{ui.icon('cz_gavel', '🔨')}  On a raid  ›  **`{label_of(RAID_PUNISH, action)}`**",
@@ -1291,9 +1299,11 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
                                   guild_only=True, default_permissions=discord.Permissions(manage_guild=True))
 
     @antinuke.command(name="toggle", description="Turn anti-nuke on or off (owner only)")
-    async def an_toggle(inter, state: Literal["enable", "disable"]):
+    async def an_toggle(inter, state: Optional[Literal["enable", "disable"]] = None):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not owner_only(inter): return await denied_owner(inter)
+        if state is None:
+            return await open_security_page(inter, "nuke")
         config["anti_nuke"] = state == "enable"; save()
         on = config["anti_nuke"]
         await inter.response.send_message(embed=card(inter, "cz_nuke", "💣", f"Anti-Nuke {'On' if on else 'Off'}", [
@@ -1303,6 +1313,7 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
     async def an_status(inter):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not allowed(inter): return await denied(inter)
+        return await open_security_page(inter, "nuke")
         t, w = config["thresholds"], config["window_seconds"]
         mode = config.get("attacker_action", "ban")
         watch = config.get("nuke_watch", {})
@@ -1344,15 +1355,20 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
             f"{ui.icon('cz_ok' if action == 'add' else 'cz_error', '✅')}  {'Added' if action == 'add' else 'Removed'}  ›  {member.mention}",
             f"-# {len(config['trusted_ids'])} members on the whitelist"]), ephemeral=True)
 
+    for _dup in ("whitelist", "blacklist", "lockdown"):        # same as /whitelist, /blacklist, /lockdown
+        antiraid.remove_command(_dup)
+    antinuke.remove_command("whitelist")
     bot.tree.add_command(antiraid)
     bot.tree.add_command(antinuke)
 
     @bot.tree.command(name="anti_spam", description="Enable or disable anti-spam detection")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
-    async def anti_spam(inter, enabled: bool):
+    async def anti_spam(inter, enabled: Optional[bool] = None):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not allowed(inter): return await denied(inter)
+        if enabled is None:
+            return await open_security_page(inter, "spam")
         config["anti_spam"] = enabled; save()
         lines = [f"{ui.icon('cz_spam', '💬')}  Security Center › Anti-Spam  ›  {sw(enabled)}"]
         mod_cfg, mod_save = getattr(bot, "_cz_mod_cfg", None), getattr(bot, "_cz_mod_save", None)
@@ -1369,9 +1385,11 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
     @bot.tree.command(name="anti_bot", description="Enable or disable Anti-Bot protection")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
-    async def anti_bot(inter, enabled: bool):
+    async def anti_bot(inter, enabled: Optional[bool] = None):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not owner_only(inter): return await denied_owner(inter)
+        if enabled is None:
+            return await open_security_page(inter, "bot")
         config["anti_bot"] = enabled
         save()
         await inter.response.send_message(embed=card(inter, "cz_robot", "🤖", f"Anti-Bot {'On' if enabled else 'Off'}", [
@@ -1389,10 +1407,12 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
     ])
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_guild=True)
-    async def punishment(inter, action: app_commands.Choice[str],
+    async def punishment(inter, action: Optional[app_commands.Choice[str]] = None,
                          minutes: app_commands.Range[int, 1, 40320] = 60):
         config = C(inter.guild or TARGET_GUILD_ID)
         if not owner_only(inter): return await denied_owner(inter)
+        if action is None:
+            return await open_security_page(inter, "nuke")
         config["attacker_action"] = action.value
         config["attacker_timeout_minutes"] = int(minutes)
         save()
@@ -2778,23 +2798,22 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
                 guards = [c.get("auto_quarantine", True), c["auto_lockdown"], c.get("role_lock", True),
                           c["anti_webhook"], c["anti_permission"]]
                 box.add_item(discord.ui.Section(T(item("cz_shield", "🛡️", "Auto Guards",
-                    f"-# `{sum(guards)}/{len(guards)}` on  ·  quarantine, lockdown, role lock")),
+                    f"`{sum(guards)}/{len(guards)}` on")),
                     accessory=manage(self.opener("guards"))))
                 box.add_item(space())
                 ag = c.get("admin_guard")
                 box.add_item(discord.ui.Section(T(item("cz_crown", "👑", "Admin Guard",
-                    f"{onoff(ag)}  ·  Owner Lock {'on' if c.get('owner_lock') else 'off'}")),
+                    f"{onoff(ag)}  ·  Owner Lock `{'on' if c.get('owner_lock') else 'off'}`")),
                     accessory=manage(self.opener("admin"))))
                 box.add_item(space())
                 box.add_item(discord.ui.Section(T(item("cz_list", "✅", "Whitelist",
-                    f"-# {len(c['trusted_ids'])} members  ·  {len(c.get('trusted_role_ids', []))} roles")),
+                    f"`{len(c['trusted_ids'])}` members  ·  `{len(c.get('trusted_role_ids', []))}` roles")),
                     accessory=manage(self.opener("whitelist"))))
                 box.add_item(space())
                 log = c.get("log_channel_id")
                 box.add_item(discord.ui.Section(T(item("cz_gear", "⚙️", "Settings & Tools",
-                    f"-# Log: {f'<#{log}>' if log else '⚠️ **not set, open Settings to pick one**'}  ·  "
-                    f"Lockdown: {lock_text(g)}",
-                    "-# Scan · Verification · Backups · Server Guard · Name Filter · Report")),
+                    f"Log  ›  {f'<#{log}>' if log else '`not set`'}",
+                    f"Lockdown  ›  {lock_text(g)}")),
                     accessory=manage(self.opener("settings"))))
                 box.add_item(gap(True))
                 panic = c.get("panic")
@@ -4428,6 +4447,14 @@ def setup_security(bot, audit_channel_id, home_guild_id=None):
         panel.message = sent if isinstance(sent, discord.Message) else await inter.original_response()
 
     bot.tree.add_command(verification_g)
+
+    async def open_security_page(inter, page):
+        """A security slash command used without options opens its page of the Security Center."""
+        panel = SecurityPanel(inter.guild)
+        panel.page = page
+        panel.build()
+        await inter.response.send_message(view=panel, ephemeral=True, allowed_mentions=NO_PINGS)
+        panel.message = await inter.original_response()
 
     print("SECURITY COMMAND REGISTERED:", [
         cmd.name for cmd in bot.tree.get_commands()
