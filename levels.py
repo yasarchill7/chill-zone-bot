@@ -397,14 +397,17 @@ class SetupPanel(discord.ui.LayoutView):
         s = g["settings"]
         box = discord.ui.Container(accent_colour=ui.BLUE)
         box.add_item(discord.ui.Section(
-            T(f"## {ui.icon('cz_spark', '📈')}  {ui.fancy('LEVELS')}\n-# {ui.tiny('xp for chatting and voice in')} "
-              f"{self.guild.name}  ·  {len(g['users'])} members ranked"),
+            T(f"## {ui.icon('cz_spark', '📈')}  {ui.fancy('LEVELS')}\n-# XP for chatting and voice"),
             accessory=self.toggle(s["enabled"], self.flipper("enabled"))))
         box.add_item(gap(True))
+        box.add_item(T(f"{ui.icon('cz_people', '👥')}  **Members ranked**  ›  {len(g['users'])}\n"
+                       f"{ui.icon('cz_bio', '💬')}  **Message XP**  ›  {MSG_XP[0]}–{MSG_XP[1]}  ·  once a minute\n"
+                       f"{ui.icon('cz_headset', '🎧')}  **Voice XP**  ›  {VOICE_XP} a minute"))
+        box.add_item(gap(True))
         box.add_item(discord.ui.Section(
-            T(f"{ui.icon('cz_mail', '📣')}  **{ui.fancy('Level-up message')}**\n-# {s['text'][:120]}"),
+            T(f"{ui.icon('cz_mail', '📣')}  **Level-up message**\n-# {s['text'][:120]}"),
             accessory=self.toggle(s.get("announce", True), self.flipper("announce"))))
-        ch = discord.ui.ChannelSelect(placeholder="Level-up channel (empty = where they chatted)…", min_values=0,
+        ch = discord.ui.ChannelSelect(placeholder="Level-up channel  ·  empty = same chat", min_values=0,
                                       max_values=1, channel_types=[discord.ChannelType.text],
                                       default_values=[discord.Object(id=s["channel"])] if s.get("channel") else [])
         ch.callback = self.setter("channel")
@@ -413,22 +416,21 @@ class SetupPanel(discord.ui.LayoutView):
                                                       ui.emoji("cz_pencil", "✏️"))))
         box.add_item(gap(True))
         rewards = sorted(s["rewards"].items(), key=lambda kv: int(kv[0]))
-        lines = [f"`Lv {lvl}`  ›  <@&{rid}>" for lvl, rid in rewards]
-        box.add_item(T(f"{ui.icon('cz_crown', '🎁')}  **{ui.fancy('Role rewards')}**\n"
+        lines = [f"-# {ui.icon('cz_spark', '✨')}  Level {lvl}  ›  <@&{rid}>" for lvl, rid in rewards]
+        box.add_item(T(f"{ui.icon('cz_crown', '🎁')}  **Role rewards**  ›  {len(rewards)}\n"
                        + ("\n".join(lines[:15]) if lines else "-# None yet  ·  pick a role below, then type the level")))
-        add = discord.ui.RoleSelect(placeholder="➕ Add a reward role…", min_values=1, max_values=1)
+        add = discord.ui.RoleSelect(placeholder="Add a reward role…", min_values=1, max_values=1)
         add.callback = self.add_reward
         box.add_item(discord.ui.ActionRow(add))
         if rewards:
-            rm = discord.ui.Select(placeholder="🗑️ Remove a reward…", options=[
+            rm = discord.ui.Select(placeholder="Remove a reward…", options=[
                 discord.SelectOption(label=f"Level {lvl}  ·  {(self.guild.get_role(rid).name if self.guild.get_role(rid) else 'deleted role')}"[:100],
                                      value=str(lvl)) for lvl, rid in rewards[:25]])
             rm.callback = self.remove_reward
             box.add_item(discord.ui.ActionRow(rm))
         box.add_item(gap(True))
         box.add_item(discord.ui.Section(
-            T(f"{ui.icon('cz_headset', '🎧')}  **{ui.fancy('Voice XP')}**\n-# {VOICE_XP} XP a minute with at least one "
-              "other person  ·  not when deafened"),
+            T(f"{ui.icon('cz_headset', '🎧')}  **Voice XP**\n-# Needs one other person  ·  not when deafened"),
             accessory=self.toggle(s.get("voice_xp", True), self.flipper("voice_xp"))))
         nox = discord.ui.ChannelSelect(placeholder="No-XP channels (spam, bots…)", min_values=0, max_values=25,
                                        channel_types=[discord.ChannelType.text],
@@ -436,8 +438,7 @@ class SetupPanel(discord.ui.LayoutView):
         nox.callback = self.set_no_xp
         box.add_item(discord.ui.ActionRow(nox))
         box.add_item(gap())
-        box.add_item(discord.ui.Section(T(f"-# {MSG_XP[0]}–{MSG_XP[1]} XP per message, once a minute  ·  "
-                                          "`/rank` shows the card  ·  `/level leaderboard` the top 10"),
+        box.add_item(discord.ui.Section(T("-# `/rank` your card  ·  `/level leaderboard` top 10"),
                                         accessory=self.button("Reset XP", discord.ButtonStyle.danger, self.reset,
                                                               ui.emoji("cz_reset", "🔄"))))
         self.add_item(box)

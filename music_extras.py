@@ -516,11 +516,16 @@ def _stats_server(guild, user):
     uptime = (f"{days}d " if days else "") + f"{hours}h {minutes}m"
     return card(
         "Music Stats",
-        f"{_icon('cz_headset', '🎧')}  **Play requests**  `{sum(counts.values())}`   ┃   **Listeners who requested**  `{len(counts)}`",
-        f"⏱  **Finished songs**  `{len(G['history'].get(gid, []))}`   ┃   📃  **In queue**  `{len(G['get_queue'](gid))}`",
-        f"{_icon('cz_like', '❤️')}  **Your favorites**  `{len(G['liked_songs'].get(uid, []))}`   ┃   💿  **Your playlists**  `{len(playlists.get(uid, {}))}`",
+        f"{_icon('cz_play', '▶️')}  **Play requests**  ›  **{sum(counts.values())}**",
+        f"{_icon('cz_people', '👥')}  **People who requested**  ›  **{len(counts)}**",
+        f"{_icon('cz_ok', '✅')}  **Finished songs**  ›  **{len(G['history'].get(gid, []))}**",
+        f"{_icon('cz_list', '📃')}  **In queue**  ›  **{len(G['get_queue'](gid))}**",
         "-# ⠀",
-        f"🕒  **Bot uptime**  `{uptime}`   ┃   📶  **Ping**  `{round(_bot.latency * 1000)} ms`",
+        f"{_icon('cz_like', '❤️')}  **Your liked songs**  ›  **{len(G['liked_songs'].get(uid, []))}**",
+        f"{_icon('cz_list', '💿')}  **Your playlists**  ›  **{len(playlists.get(uid, {}))}**",
+        "-# ⠀",
+        f"{_icon('cz_timer', '🕒')}  **Bot uptime**  ›  **{uptime}**",
+        f"{_icon('cz_gauge', '📶')}  **Ping**  ›  **{round(_bot.latency * 1000)} ms**",
         icon_name="cz_timer", fallback="📊",
     )
 
@@ -532,7 +537,7 @@ def _stats_leaderboard(guild, user):
                     icon_name="cz_crown", fallback="🏆")
     medals = ["🥇", "🥈", "🥉"]
     top = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:10]
-    lines = [f"{medals[i] if i < 3 else f'`{i + 1}.`'}  <@{user_id}>  —  `{count}` request(s)"
+    lines = [f"{medals[i] if i < 3 else f'`{i + 1}.`'}  <@{user_id}>  ›  **{count}** song{'s' if count != 1 else ''}"
              for i, (user_id, count) in enumerate(top)]
     return card("Music Leaderboard", "-# Most song requests in this server", *lines,
                 icon_name="cz_crown", fallback="🏆")
@@ -555,7 +560,7 @@ def _stats_toptracks(guild, user):
     if not votes:
         return card("Top Tracks", "-# No liked songs yet. Press **Like** on the player to add some!",
                     icon_name="cz_like", fallback="❤️")
-    lines = [f"`{i}.`  [{_short(titles[url], 50)}]({url})  —  {count}  ❤️"
+    lines = [f"`{i}.`  [{_short(titles[url], 45)}]({url})  ›  **{count}** {_icon('cz_like', '❤️')}"
              for i, (url, count) in enumerate(votes.most_common(10), start=1)]
     return card("Top Tracks", "-# Most liked by this server's members", *lines,
                 icon_name="cz_like", fallback="❤️")
@@ -566,7 +571,7 @@ def _stats_history(guild, user):
     if not past:
         return card("Recently Played", "-# No songs have finished playing yet.",
                     icon_name="cz_headset", fallback="⏱")
-    lines = [f"`{i}.`  {_short(t.get('title'))}" for i, t in enumerate(past[-10:][::-1], start=1)]
+    lines = [f"`{i}.`  {_icon('cz_play', '▶️')}  {_short(t.get('title'), 50)}" for i, t in enumerate(past[-10:][::-1], start=1)]
     return card("Recently Played", "-# Newest first", *lines, icon_name="cz_headset", fallback="⏱")
 
 

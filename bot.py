@@ -2497,16 +2497,12 @@ async def slash_liked(interaction: discord.Interaction):
         return
 
     lines = [
-        f"{i}. [{md_safe(s['title'])[:70]}]({s['url']})"
+        f"`{i:>2}.`  [{md_safe(s['title'])[:55]}]({s['url']})"
         for i, s in enumerate(reversed(songs[-20:]), start=1)
     ]
-    embed = discord.Embed(
-        title="❤️ Your liked songs",
-        description="\n".join(lines),
-        color=BRAND_RED
-    )
-    embed.set_footer(text=f"{len(songs)} saved • newest first")
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    view = _ui.neon_view(interaction.guild, "cz_like", "❤️", "Your Liked Songs", f"{len(songs)} saved  ·  newest first",
+                         ["\n".join(lines)], footer="Press Like on the player to add more  ·  /play a song to hear it again")
+    await interaction.response.send_message(view=view, ephemeral=True)
 
 
 @bot.tree.command(name="remove", description="Remove a song by queue position")
