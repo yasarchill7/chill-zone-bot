@@ -3091,7 +3091,7 @@ HELP_CATEGORIES = {   # key: (animated icon, fallback, title, one-line descripti
     "games": ("cza_spark", "🎮", "Games", "Tic tac toe, connect 4, trivia, type race, hangman"),
     "fun": ("cz_smile", "😂", "Fun", "Memes, love & marriage, hugs, ship, truth or dare"),
     "stats": ("cz_gauge", "📊", "Stats", "Invites, voice, messages, levels and every leaderboard"),
-    "general": ("cza_general", "🧰", "Utility Hub", "Ping, invite, help, user info"),
+    "general": ("cza_general", "🧰", "Utility Hub", "Server templates, stats channels, ping, user info"),
 }
 HELP_HOME_SHORT = {   # short one-liners for the Home page (fit one line on a phone)
     "music": "Songs, queue, player, radio",
@@ -3106,7 +3106,7 @@ HELP_HOME_SHORT = {   # short one-liners for the Home page (fit one line on a ph
     "games": "Tic tac toe, trivia, hangman",
     "fun": "Memes, hugs, ship, truth or dare",
     "stats": "Invites, voice, levels, leaderboards",
-    "general": "Ping, invite, help, user info",
+    "general": "Templates, ping, user info",
 }
 HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "join": "voice", "move": "voice", "leaderboard": "voice", "leave": "voice", "24_7": "voice", "vcstatus": "voice", "tempvoice": "voice",
@@ -3119,6 +3119,7 @@ HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "controversy": "security",
     "botprofile": "profile", "bot": "profile",
     "ping": "general", "invite": "general", "help": "general", "userinfo": "general",
+    "template": "general", "counters": "general",
 }
 HELP_GENERAL = {"ping", "invite", "help"}
 HELP_PER_PAGE = 3000          # characters per page (Discord allows 4000 in one panel)
@@ -3135,6 +3136,8 @@ HELP_MAIN_PANELS = {          # category -> (command, what the big panel does), 
                   ("welcome invitetracker", "Who invited who, invite log, bonus invites"),
                   ("bump setup", "DISBOARD bump reminder · channel, ping role, thank-you message")],
     "profile": ("bot studio", "Bot Profile Studio · avatar, banner, name, bio, match this server, theme"),
+    "general": [("template preset", "Build a whole server · roles, categories, channels in one go"),
+                ("counters setup", "Server stats channels · members, online, in voice")],
 }
 _help_ids = {}                # guild id (0 = global) -> {command name: id}, for clickable commands
 COMMAND_STATS_FILE = "command_stats.json"
@@ -3262,6 +3265,9 @@ HELP_SHORT = {   # one short line per command in /help (anything not here is sho
     "music requestchannel": "Type a song name in a channel to play it",
     "giveaway": "Start a giveaway", "modmail": "Members DM the bot, staff answer",
     "meme": "Tamil memes · auto-post timer",
+    "template link": "Build from a Discord template link", "template preset": "Ready-made server layouts",
+    "template text": "Type a layout and build it", "template copy": "Copy another server's layout",
+    "template save": "Make a template link of this server", "counters setup": "Server stats channels",
     "admin setup": "Owner: limit what your admins can do", "staff setup": "Limit what your mods / staff can do",
     "security setup": "Security Center",
     "lockdown": "Lock or unlock every text channel", "antiraid": "Anti-Raid quick settings",
