@@ -609,12 +609,13 @@ def setup_server_logs(bot):
                     fields=[("Stayed", f"`{human(stayed)}`", True)],
                     footer=f"ID: {member.id}"))
         elif before.channel != after.channel:
+            old_ch, new_ch = before.channel, after.channel      # keep them: the state can change while we wait
             by = await who_did(guild, A.member_move,
-                               lambda e: getattr(getattr(e.extra, "channel", None), "id", None) == after.channel.id)
+                               lambda e: getattr(getattr(e.extra, "channel", None), "id", None) == new_ch.id)
             moved = by is not None and by.id != member.id
             await post(guild, "voice_move", card(
                 "Moved To Another Channel" if moved else "Switched Channel", "cz_move", "🔀", BLUE, who=member,
-                text=f"{member.mention}  {before.channel.mention}  ➜  {after.channel.mention}\n⠀",
+                text=f"{member.mention}  {old_ch.mention}  ➜  {new_ch.mention}\n⠀",
                 fields=[("Moved by", by.mention, True)] if moved else [("By", "-# themselves", True)],
                 footer=f"ID: {member.id}"))
         if before.channel is not None and after.channel is not None:
