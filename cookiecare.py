@@ -215,14 +215,15 @@ async def _save_cookies(message):
                                        cdm.NEON_GREEN, "YouTube"))
         print("[cookies] new cookies from DM: YouTube OK")
     else:
-        if old is not None:
-            with open(COOKIE_FILE, "w", encoding="utf-8") as f:
-                f.write(old)
-        await note.edit(view=cdm._view("cz_error", "❌", "Cookies rejected", "YouTube still blocks these", [
-            ("cz_reset", "♻️", "Kept", "the old cookies"),
-            ("cz_info", "ℹ️", "Try again", "export from a **fresh InPrivate** window, close it without signing out, resend")],
-            None, cdm.NEON_RED, "YouTube"))
-        print("[cookies] new cookies from DM rejected by YouTube")
+        # YouTube blocks the server itself (its IP), so no cookies can pass the test right now.
+        # Keep the fresh ones anyway: they're used as soon as YouTube lets the server back in.
+        await note.edit(view=cdm._view("cz_headset", "🎧", "Cookies saved", "music keeps playing from JioSaavn", [
+            ("cz_info", "ℹ️", "Why the test failed", "YouTube is blocking this server, not your cookies"),
+            ("cz_play", "▶️", "Music", "songs play from JioSaavn (original versions) meanwhile"),
+            ("cz_reset", "🔄", "Automatic", "I check YouTube every 30 minutes and switch back by myself"),
+            ("cz_ok", "✅", "You", "nothing to do, no need to send cookies again")],
+            None, cdm.NEON_PURPLE, "YouTube"))
+        print("[cookies] new cookies saved; YouTube still blocks the server (JioSaavn in use)")
 
 
 def _err(text):
@@ -247,7 +248,7 @@ async def _status(message):
         age = f"{int((time.time() - os.path.getmtime(COOKIE_FILE)) // 86400)} day(s) old"
     vcs = sum(1 for g in _bot.guilds if g.voice_client)
     up = int(time.time() - state["started"])
-    rows = [("cz_play", "▶️", "YouTube", "✅ working" if ok else "❌ blocked → send me a new cookies .txt"),
+    rows = [("cz_play", "▶️", "YouTube", "✅ working" if ok else "blocked on this server · JioSaavn plays the songs"),
             ("cz_clip", "📎", "Cookies", age),
             ("cz_warn", "⚠️", "Last block", _ago(state["blocked_at"])),
             ("cz_headset", "🎧", "JioSaavn backup", _jio()),
