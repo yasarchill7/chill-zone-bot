@@ -736,6 +736,7 @@ async def _resolve_stream(track):
     info = await loop.run_in_executor(None, fetch)
 
     track["_signed_out"] = bool(info.get("_cz_signed_out"))
+    track["_direct"] = _direct_ok(info)
     track["_info_json"] = await loop.run_in_executor(None, info_json, info)
     track["stream_url"] = info["url"]
     track["stream_headers"] = info.get("http_headers") or {}
@@ -1177,6 +1178,13 @@ class PipedFFmpeg(discord.FFmpegPCMAudio):
         super().cleanup()
 
 
+def _direct_ok(info):
+    """JioSaavn (and SoundCloud) audio links can be read by FFmpeg directly: skipping the
+    yt-dlp download pipe saves 1-2 seconds at the start of every song."""
+    ex = str((info or {}).get("extractor_key") or (info or {}).get("extractor") or "").lower()
+    return "saavn" in ex
+
+
 def _usable(info):
     if not info:
         return False
@@ -1394,6 +1402,18 @@ vclock.setup(bot)
 _sys.modules.pop("cookiecare", None)
 import cookiecare
 cookiecare.setup(bot, YDL_OPTIONS, yt_dlp)
+
+
+def _youtube_test():
+    """Background check: can this server get a YouTube song right now?"""
+    with yt_dlp.YoutubeDL({**YDL_OPTIONS, "noplaylist": True}) as ydl:
+        info = ydl.extract_info("ytsearch1:Kannaana Kanne Viswasam", download=False)
+    if info and "entries" in info:
+        info = next((e for e in info["entries"] if e), None)
+    return bool(info and info.get("url"))
+
+
+cookiecare.start_youtube_check(_youtube_test)
 
 def in_home_guild(obj):
     """True only for events from YOUR server (GUILD_ID). Keeps other servers'
@@ -1806,6 +1826,7 @@ async def extract_tracks(query):
                 if entry.get("url") and str(entry["url"]) != url:
                     track["stream_url"] = entry["url"]
                     track["stream_headers"] = entry.get("http_headers") or {}
+                    track["_direct"] = _direct_ok(entry)
                     track["stream_time"] = time.time()
                     track["_info_json"] = info_json(entry)
                 tracks.append(track)
@@ -1821,6 +1842,7 @@ async def extract_tracks(query):
         if info.get("url"):
             track["stream_url"] = info["url"]
             track["stream_headers"] = info.get("http_headers") or {}
+            track["_direct"] = _direct_ok(info)
             track["stream_time"] = time.time()
             track["_info_json"] = info_json(info)
         return [track]
@@ -2077,7 +2099,7 @@ async def start_next(ctx):
         chain = AUDIO_FILTERS.get(audio_filters.get(guild_id, "off"), (None, None))[1]
         if chain:
             opts["options"] = opts["options"] + f' -af "{chain}"'
-        if PIPE_VIA_YTDLP and not track.get("radio"):
+        if PIPE_VIA_YTDLP and not track.get("radio") and not track.get("_direct"):
             # Server: YouTube refuses FFmpeg's direct request (403), so yt-dlp downloads the audio
             # (with the cookies) and pipes it into FFmpeg.
             import subprocess

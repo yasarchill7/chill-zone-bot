@@ -59,14 +59,36 @@ def _jio():
         return "not loaded"
 
 
-REST = 10 * 60
+REST = 40 * 60
+ALERTS_ON = False      # no more "send cookies" DMs: JioSaavn covers the songs when YouTube blocks us
 
 
 def youtube_resting():
-    """True for 10 minutes after YouTube refused both ways, so songs don't wait on YouTube
-    every time. After that YouTube is tried again (and if it works, it's used again)."""
+    """True while YouTube is blocking this server (the background check below re-tests it every
+    30 minutes), so a /play never waits on YouTube first. When YouTube works again, it's used again."""
     st = state
-    return bool(st["failing_since"]) and time.time() - st["blocked_at"] < REST and st["ok_at"] < st["blocked_at"]
+    return bool(st["blocked_at"]) and st["ok_at"] < st["blocked_at"] and time.time() - st["blocked_at"] < REST
+
+
+def start_youtube_check(test):
+    """test() -> True/False. Runs in the background: at start, then every 30 minutes."""
+    import threading
+
+    def loop():
+        while True:
+            try:
+                ok = bool(test())
+            except Exception:
+                ok = False
+            if ok:
+                youtube_ok()
+            else:
+                state["blocked_at"] = time.time()
+                if not state["failing_since"]:
+                    state["failing_since"] = time.time()
+            print(f"[youtube] background check: {'working' if ok else 'blocked, songs come from JioSaavn'}")
+            time.sleep(30 * 60)
+    threading.Thread(target=loop, daemon=True).start()
 
 
 def youtube_blocked():
@@ -81,7 +103,8 @@ def youtube_failed():
     state["blocked_at"] = now
     if not state["failing_since"]:
         state["failing_since"] = now
-    if now - state["failing_since"] < ALERT_AFTER or now - state["alerted_at"] < ALERT_EVERY or _bot is None:
+    if not ALERTS_ON or now - state["failing_since"] < ALERT_AFTER or now - state["alerted_at"] < ALERT_EVERY \
+            or _bot is None:
         return
     state["alerted_at"] = time.time()
     try:
