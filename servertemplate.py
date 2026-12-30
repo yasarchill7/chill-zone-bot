@@ -1,7 +1,7 @@
 """CHILL ZONE server templates: build a server's roles, categories and channels in one go.
 
 /template link    a Discord server template link (discord.new/... or discord.com/template/...)
-/template preset  a ready-made layout (Gaming squad, Community, Chill hangout, Study group)
+/template preset  a ready-made layout (10 styles: gaming, community, Tamil, esports, music, anime, creator…)
 /template text    type or paste a layout:  # CATEGORY  ·  channel  ·  🔊 Voice | 4  ·  @Role
 /template copy    copy the layout of another server you manage (the bot must be in it)
 /template save    turn this server into a Discord template link you can share
@@ -22,87 +22,267 @@ _bot = None
 MAX_CHANNELS = 150
 NO_PINGS = discord.AllowedMentions.none()
 
+# Layout text: "# CATEGORY", a channel per line, "v: name | limit" for voice, "@Role" lines for roles.
+# Voice lines use "v:" so the emoji stays part of the channel name.
 PRESETS = {
     "gaming": ("Gaming squad", """
-@Admin
-@Moderator
-@Gamer
-# INFO
-rules
-announcements
-welcome
-# CHAT
-general
-media
-memes
-clips
-bot-commands
-# VOICE
-🔊 General
-🔊 Private | 2
-🔊 Duo | 2
-🔊 Trio | 3
-🔊 Squad | 4
-🔊 Music
-🔊 AFK
+@👑 Owner
+@🛡️ Admin
+@⚔️ Moderator
+@🎮 Gamer
+@🤖 Bots
+# ╭── 📌 INFO ──╮
+📜・rules
+📢・announcements
+👋・welcome
+🎭・roles
+# ╭── 💬 CHAT ──╮
+💬・general
+📸・media
+😂・memes
+🎬・clips
+🤖・bot-commands
+# ╭── 🎮 GAMES ──╮
+🔫・valorant
+🪖・bgmi
+⛏️・minecraft
+🔎・looking-for-group
+# ╭── 🔊 VOICE ──╮
+v: 🎧・General
+v: 🔒・Private | 2
+v: 👥・Duo | 2
+v: 👥・Trio | 3
+v: 👥・Squad | 4
+v: 🎵・Music
+v: 💤・AFK
 """),
     "community": ("Community", """
-@Admin
-@Moderator
-@Member
-# START HERE
-rules
-announcements
-roles
-introductions
-# COMMUNITY
-general
-media
-memes
-suggestions
-events
-# VOICE
-🔊 Lounge
-🔊 Gaming
-🔊 Music
-🔊 Stage | 25
+@👑 Owner
+@🛡️ Admin
+@🔨 Moderator
+@💎 Booster
+@🌟 Member
+# ⋆｡˚ START HERE ˚｡⋆
+📜︱rules
+📢︱announcements
+🎭︱self-roles
+👋︱introductions
+# ⋆｡˚ COMMUNITY ˚｡⋆
+💬︱general
+📸︱media
+😂︱memes
+💡︱suggestions
+🎉︱events
+🎁︱giveaways
+# ⋆｡˚ VOICE ˚｡⋆
+v: 🛋️︱Lounge
+v: 🎮︱Gaming
+v: 🎵︱Music
+v: 🎤︱Stage | 25
 """),
     "chill": ("Chill hangout", """
-@Admin
-@Chill Crew
-# WELCOME
-rules
-welcome
-# HANGOUT
-chat
-tamil-memes
-songs
-photos
-late-night
-# VOICE
-🔊 Chill Zone
-🔊 Duo | 2
-🔊 Trio | 3
-🔊 Squad | 4
-🔊 Music
+@👑 Owner
+@🛡️ Admin
+@😎 Chill Crew
+# ✦ WELCOME ✦
+📜・rules
+👋・welcome
+# ✦ HANGOUT ✦
+💬・chat
+😂・tamil-memes
+🎶・songs
+📷・photos
+🌙・late-night
+# ✦ VOICE ✦
+v: 😌・Chill Zone
+v: 👥・Duo | 2
+v: 👥・Trio | 3
+v: 👥・Squad | 4
+v: 🎵・Music
 """),
     "study": ("Study group", """
-@Admin
-@Student
-# INFO
-rules
-announcements
-resources
-# STUDY
-general
-doubts
-notes
-assignments
-# FOCUS ROOMS
-🔊 Library
-🔊 Group Study | 6
-🔊 Duo Study | 2
-🔊 Break Room
+@👑 Owner
+@📚 Mentor
+@✏️ Student
+# 📌 ─ INFO
+📜┃rules
+📢┃announcements
+📚┃resources
+# 📖 ─ STUDY
+💬┃general
+❓┃doubts
+📝┃notes
+📂┃assignments
+⏰┃study-goals
+# 🎧 ─ FOCUS ROOMS
+v: 📚┃Library
+v: 👥┃Group Study | 6
+v: ✌️┃Duo Study | 2
+v: ☕┃Break Room
+"""),
+    "tamil": ("Tamil community", """
+@👑 Thalaivar
+@🛡️ Admin
+@⚔️ Moderator
+@🔥 Thala Fans
+@🌟 Thalapathy Fans
+@🎵 Music Lovers
+@💛 Member
+# 🙏 ─ VANAKKAM ─ 🙏
+📜・rules
+👋・vanakkam
+📢・announcements
+🎭・pick-roles
+# 💬 ─ ARATTAI ─ 💬
+💬・general-chat
+😂・tamil-memes
+🎬・kollywood-talk
+🏏・cricket-adda
+🎶・song-requests
+📸・photos
+# 🎉 ─ FUN ─ 🎉
+🎮・games
+🎤・karaoke-talk
+🎂・birthdays
+# 🔊 ─ VOICE ─ 🔊
+v: ☕・Tea Kadai
+v: 🎵・Music Room
+v: 🎮・Gaming
+v: 👥・Duo | 2
+v: 👥・Squad | 4
+v: 🌙・Late Night Talks
+"""),
+    "esports": ("Esports & tournaments", """
+@👑 Owner
+@🏆 Organizer
+@🛡️ Staff
+@🎯 Team Captain
+@⚔️ Player
+@👀 Spectator
+# ═══ 📌 HQ ═══
+📜│rules
+📢│announcements
+🗓️│schedule
+🏆│results
+# ═══ ⚔️ SCRIMS ═══
+🎯│scrim-requests
+🔎│lfg
+🤝│team-recruitment
+📊│leaderboard
+# ═══ 🏆 TOURNAMENT ═══
+📝│registrations
+🎟️│match-rooms
+🎥│highlights
+❓│help-desk
+# ═══ 🎙️ TEAM VOICE ═══
+v: 🎙️│Casters | 3
+v: 🔴│Team Red | 5
+v: 🔵│Team Blue | 5
+v: 🟢│Team Green | 5
+v: 🟡│Team Yellow | 5
+v: 🏟️│Waiting Lobby
+"""),
+    "music": ("Music & radio", """
+@👑 Owner
+@🛡️ Admin
+@🎧 DJ
+@🎤 Singer
+@🎵 Listener
+# 🎶 ─ WELCOME ─ 🎶
+📜・rules
+📢・announcements
+👋・welcome
+# 🎧 ─ MUSIC ─ 🎧
+🎶・song-requests
+💿・now-playing
+❤️・favourite-songs
+📻・tamil-fm
+🎼・playlists
+# 🎤 ─ TALENT ─ 🎤
+🎤・covers
+🎹・producers
+🗳️・song-battles
+# 🔊 ─ LISTEN ─ 🔊
+v: 📻・Radio 24/7
+v: 🎧・Music Lounge
+v: 🎤・Karaoke Stage
+v: 🌙・Lo-fi Night
+v: 👥・Duo | 2
+"""),
+    "anime": ("Anime club", """
+@👑 Owner
+@🛡️ Admin
+@🗡️ Hashira
+@🍥 Otaku
+@🌸 Member
+# ⛩️ ・ INFO ・ ⛩️
+📜︰rules
+📢︰announcements
+🎭︰roles
+# 🍥 ・ OTAKU ZONE ・ 🍥
+💬︰general
+📺︰currently-watching
+📖︰manga-talk
+🖼️︰fan-art
+😂︰anime-memes
+🏆︰top-10-debates
+⚠️︰spoilers
+# 🎮 ・ GAMES ・ 🎮
+🎴︰anime-quiz
+🎲︰waifu-husbando
+# 🔊 ・ VOICE ・ 🔊
+v: 🍜︰Ramen Shop
+v: 📺︰Watch Party
+v: 🎵︰Anime OST
+v: 👥︰Duo | 2
+"""),
+    "creator": ("Creator & streamer", """
+@👑 Creator
+@🛡️ Moderator
+@💎 Supporter
+@🔔 Notify Squad
+@👋 Fan
+# 📌 ┊ INFO
+📜┊rules
+📢┊announcements
+🔴┊going-live
+🗓️┊stream-schedule
+# 💬 ┊ COMMUNITY
+💬┊chat
+🎬┊clips
+🖼️┊fan-art
+💡┊video-ideas
+🎁┊giveaways
+# 💎 ┊ SUPPORTERS
+💎┊supporter-chat
+🎥┊behind-the-scenes
+# 🔊 ┊ VOICE
+v: 🔴┊Live Hangout
+v: 🎮┊Play With Creator | 4
+v: 🛋️┊Chill Room
+v: 🎵┊Music
+"""),
+    "aesthetic": ("Aesthetic lounge", """
+@🌙 Owner
+@☁️ Admin
+@🌸 Soft Mod
+@🦋 Member
+# ˚ ༘♡ ⋆｡˚ welcome ˚｡⋆ ♡ ༘ ˚
+🌷・rules
+🕊️・welcome
+💌・announcements
+# ˚ ༘♡ ⋆｡˚ lounge ˚｡⋆ ♡ ༘ ˚
+☁️・chat
+📷・pics
+🎀・selfies
+🎧・vibes
+📝・journal
+🌙・late-night
+# ˚ ༘♡ ⋆｡˚ calls ˚｡⋆ ♡ ༘ ˚
+v: ☕・cafe
+v: 🌙・night sky
+v: 🎧・music
+v: 🦋・duo | 2
 """),
 }
 
@@ -145,9 +325,9 @@ def parse_text(text, title="Typed layout"):
             continue
         kind, limit = "text", 0
         low = line.lower()
-        if line.startswith(("🔊", "🔈", "🔉", "🎤", "🎙")) or low.startswith(("v:", "voice:", "vc:")):
+        if line.startswith(("🔊", "🔈", "🔉")) or low.startswith(("v:", "voice:", "vc:")):
             kind = "voice"
-            line = re.sub(r"^(🔊|🔈|🔉|🎤|🎙️?|v:|voice:|vc:)\s*", "", line, flags=re.I)
+            line = re.sub(r"^(🔊|🔈|🔉|v:|voice:|vc:)\s*", "", line, flags=re.I)
             m = re.search(r"[|·(]\s*(\d{1,2})\s*\)?\s*$", line)
             if m:
                 limit = min(99, int(m.group(1)))
@@ -598,8 +778,8 @@ class LayoutModal(discord.ui.Modal):
     def __init__(self):
         super().__init__(title="Type your server layout", timeout=900)
         self.box = discord.ui.TextInput(style=discord.TextStyle.paragraph, max_length=4000,
-                                        placeholder="@Admin\n# INFO\nrules\n# CHAT\ngeneral\n# VOICE\n🔊 Duo | 2\n🔊 Squad | 4")
-        self.add_item(discord.ui.Label(text="Layout", description="# category  ·  channel  ·  🔊 voice | limit  ·  @role",
+                                        placeholder="@Admin\n# INFO\n📜・rules\n# CHAT\n💬・general\n# VOICE\nv: 👥・Duo | 2\nv: 👥・Squad | 4")
+        self.add_item(discord.ui.Label(text="Layout", description="# category  ·  channel  ·  v: voice | limit  ·  @role",
                                        component=self.box))
 
     async def on_submit(self, inter):
@@ -607,7 +787,7 @@ class LayoutModal(discord.ui.Modal):
         await open_panel(inter, layout, "From your typed layout")
 
 
-@template_g.command(name="text", description="Type a layout: # category, channel, 🔊 voice | limit, @role")
+@template_g.command(name="text", description="Type a layout: # category, channel, v: voice | limit, @role")
 async def t_text(inter: discord.Interaction):
     if not _allowed(inter):
         return await _fail(inter, "Only the server owner or an Administrator can build from a template.")
