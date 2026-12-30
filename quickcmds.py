@@ -54,7 +54,7 @@ HELP = [
     ("cz_join", "🎭", "role @user @role", "adds it, or removes it if they have it"),
     ("cz_headset", "🎧", "mute @user  ·  unmute @user", "server mute  ·  `mute here` = everyone in your VC  ·  tag many: `mute @a @b`"),
     ("cz_speaker", "🔇", "df @user  ·  undf @user", "server deafen (also deaf / deafen / undeaf / undeafen)  ·  `df here`  ·  vckick @user"),
-    ("cz_move", "🧲", "drag @user", "pulls them into your voice channel  ·  drag @user #vc"),
+    ("cz_move", "🧲", "drag @user", "pulls them into your voice channel  ·  drag @user #vc  ·  drag all (everyone)  ·  drag all #vc"),
     ("cz_lock", "🔒", "vc lock  ·  vc unlock", "hide your VC from others · people inside keep stream & chat"),
     ("cz_warn", "⚠️", "warn @user reason", "warnings @user  ·  clearwarns @user"),
     ("cza_music", "🎵", "join  ·  leave  ·  play song name", "skip · previous · pause · resume · stop · loop · autoplay"),
@@ -183,28 +183,54 @@ QUICK_SECTIONS = {   # key: (icon, fallback, title, short line, [(command, what 
         ("mute @user", "server mute"), ("unmute @user", "server unmute"),
         ("df @user", "server deafen  ·  also `deaf`"), ("undf @user", "undeafen  ·  also `undeaf`"),
         ("mute here", "everyone in your VC  ·  `unmute` `df` `undf here`"), ("mute @a @b", "several people at once"),
-        ("drag @user", "pull into your VC  ·  add #vc to pick"), ("vckick @user", "disconnect from VC"),
+        ("drag @user", "pull into your VC  ·  add #vc to pick"), ("drag all", "everyone in voice → your VC  ·  `drag all #vc`"),
+        ("vckick @user", "disconnect from VC"), ("vcstatus", "bot's voice status"),
         ("vc lock  ·  vc unlock", "hide your VC · people inside keep stream & chat")]),
     "music": ("cza_music", "🎵", "Music", "play, skip, queue, volume", [
         ("play song name", "play, or add to the queue"), ("join  ·  leave", "bot joins / leaves"),
         ("skip  ·  previous", "next / last song"), ("pause  ·  resume  ·  stop", "playback"),
         ("loop  ·  autoplay", "repeat / auto next song"), ("queue  ·  np", "queue / now playing"),
         ("volume 50", "set the volume"), ("shuffle  ·  clearqueue", "mix / empty the queue"),
-        ("remove 3", "remove song number 3"), ("247", "stay in VC 24/7"), ("radio name", "play a radio station")]),
+        ("remove 3", "remove song number 3"), ("247", "stay in VC 24/7"), ("radio name", "play a radio station"),
+        ("jump 4  ·  movesong 5 1", "jump to / move a song"), ("removedupes", "remove repeated songs"),
+        ("filter  ·  replay", "sound filter / play again"), ("songinfo  ·  liked", "about this song / your likes"),
+        ("musicsettings", "music settings panel")]),
     "fun": ("cz_smile", "😂", "Fun", "hugs, roast, ship, 8ball", [
         ("hug @user", "also slap · kiss · pat · bonk · poke"), ("cry  ·  dance  ·  blush", "just the word  ·  laugh · wink"),
         ("roast @user", "roast someone"), ("ship @a @b", "love match"), ("8ball question", "ask the magic ball"),
-        ("meme  ·  joke", "something random"), ("truth  ·  dare", "truth or dare"), ("flip  ·  roll", "coin / dice")]),
+        ("meme  ·  joke", "something random"), ("truth  ·  dare", "truth or dare"), ("flip  ·  roll", "coin / dice"),
+        ("wyr  ·  tod  ·  nhie", "would you rather · truth or dare · never have I ever"),
+        ("mostlikely  ·  fortune", "vote / fortune cookie")]),
+    "love": ("cz_heart", "💞", "Love", "propose, marry, kiss, cuddle", [
+        ("propose @user  ·  marry @user", "ask someone"), ("divorce  ·  breakup", "end it"),
+        ("date  ·  anniversary", "with your partner"), ("crush @user", "secret crush"),
+        ("flirt @user  ·  compliment @user", "say something sweet"), ("gift @user", "a virtual gift"),
+        ("kiss · cuddle · handhold @user", "also blowkiss · carry · feed · peck"), ("lovecard @user", "relationship card")]),
+    "games": ("cz_game", "🎮", "Games", "tic tac toe, trivia, blackjack", [
+        ("ttt @user  ·  c4 @user", "tic tac toe / connect 4  ·  no tag = vs me"), ("rps @user", "rock paper scissors"),
+        ("memory  ·  snakeladder  ·  quizbattle", "add @user to play a friend"),
+        ("trivia  ·  hangman  ·  scramble", "everyone can play"), ("typerace  ·  wordchain", "fastest wins"),
+        ("guessnumber  ·  hilo", "number games"), ("blackjack  ·  slots", "card / slot machine"),
+        ("2048  ·  minesweeper  ·  battleship", "solo puzzles"), ("reaction", "fastest finger"),
+        ("gamelb", "game leaderboard")]),
     "info": ("cz_info", "ℹ️", "Info", "ping, help, avatar, rank", [
         ("ping", "bot speed"), ("help", "the full command menu"), ("avatar @user", "profile picture"),
         ("userinfo @user", "about a member"), ("rank @user", "level card"), ("lb", "level leaderboard"),
-        ("invites @user", "invite count"), ("serverstats", "server stats")]),
+        ("invites @user", "invite count"), ("serverstats", "server stats"), ("mystats @user", "someone's stats"),
+        ("topchat  ·  topvc", "top chatters / voice"), ("vcnow", "who's in voice now"), ("joins  ·  boosters", "joins / boosters"),
+        ("topemojis  ·  musicstats", "emoji / music stats"), ("whoinvited @user", "who invited them"),
+        ("invitecodes", "invite links"), ("modstats", "staff actions"), ("bumplb", "bump leaderboard"), ("invite", "bot invite link"),
+        ("afk reason", "set yourself AFK")]),
     "setup": ("cza_security", "🛡️", "Security & Panels", "whitelist, antibot, settings", [
         ("whitelist @user", "trusted members"), ("antibot on/off", "block bots joining"),
         ("antispam on/off", "spam guard"), ("security", "Security Center"), ("antiraid  ·  antinuke", "status"),
         ("automod", "AutoMod panel"), ("logs", "server logs setup"), ("announce", "post an announcement"),
         ("tickets  ·  selfroles", "panels"), ("tempvoice", "temp voice panel"), ("counters", "stats channels"),
-        ("verification", "verification setup")]),
+        ("verification", "verification setup"), ("blacklist  ·  blockedwords", "blocked members / words"),
+        ("punishment  ·  backup", "anti-nuke punishment / server backup"), ("lockdown on/off", "lock the whole server"),
+        ("modsetup · adminsetup · staffsetup", "staff panels"), ("levels  ·  bumpsetup", "levels / bump panels"),
+        ("welcome panels", "`goodbye` · `boostsetup` · `invitetracker`"), ("botprofile", "Bot Profile Studio"),
+        ("servertools  ·  birthdays", "tools / birthday list"), ("template gaming", "build a server preset")]),
 }
 
 
@@ -369,6 +395,23 @@ async def voice_many(word, args, message):
     return card("cz_headset", emoji, title, lines, author)
 
 
+async def drag_all(guild, to, reason):
+    """Move everyone in any voice channel of this server (not bots) into `to`."""
+    moved = failed = 0
+    for vc in list(guild.voice_channels) + list(guild.stage_channels):
+        if vc == to:
+            continue
+        for m in list(vc.members):
+            if m.bot:
+                continue
+            try:
+                await m.move_to(to, reason=reason)
+                moved += 1
+            except discord.HTTPException:
+                failed += 1
+    return moved, failed
+
+
 async def run(word, args, message):
     guild, author, ch = message.guild, message.author, message.channel
     why = lambda extra="": f"{author} (quick command){': ' + extra if extra else ''}"[:500]
@@ -393,6 +436,19 @@ async def run(word, args, message):
     if word in VOICE_MULTI and args and (args[0].lower() in ("here", "all", "vc")
                                          or sum(1 for a in args if re.fullmatch(r"<@!?\d+>", a)) > 1):
         return await voice_many(word, args, message)
+    if word == "drag" and args and args[0].lower() in ("all", "everyone"):
+        if len(args) > 2 or (len(args) == 2 and not re.fullmatch(r"<#\d+>", args[1])):
+            return None
+        to = guild.get_channel(int(re.sub(r"\D", "", args[1]))) if len(args) == 2 else \
+            (author.voice.channel if author.voice else None)
+        if not isinstance(to, (discord.VoiceChannel, discord.StageChannel)):
+            return ui.error_card("Join a voice channel first, or pick one: `drag all #vc`.")
+        moved, failed = await drag_all(guild, to, why())
+        if not moved and not failed:
+            return ui.error_card(f"Nobody else is in voice right now (everyone is already in {to.mention}).")
+        return card("cz_move", "🧲", "Dragged Everyone",
+                    [f"{ui.icon('cz_people', '👥')}  **{moved}** people  ›  {to.mention}"]
+                    + ([f"-# {failed} couldn't be moved (missing permission)"] if failed else []), author)
     member_first = word in ("drag", "warn", "warnings", "clearwarns", "timeout", "untimeout", "ban", "kick", "nick", "role", "vcmute", "vcunmute",
                             "vcdeafen", "vcundeafen", "vckick")
     target = None

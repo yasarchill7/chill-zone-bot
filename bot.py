@@ -3139,7 +3139,7 @@ HELP_HOME_SHORT = {   # short one-liners for the Home page (fit one line on a ph
 HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "vc": "voice", "join": "voice", "move": "voice", "leaderboard": "voice", "leave": "voice", "24_7": "voice", "vcstatus": "voice", "tempvoice": "voice",
     "mute": "voice", "unmute": "voice", "deafen": "voice", "undeafen": "voice",
-    "automod": "automod", "warnrules": "automod",
+    "automod": "automod", "warnrules": "automod", "blockedwords": "automod",
     "welcome": "greetings", "invites": "greetings", "ticket": "moderation",
     "roles": "general", "afk": "general", "remind": "general", "bump": "greetings", "staff": "staff", "mod": "staff",
     "engage": "general", "birthday": "general", "servertools": "general", "announce": "general",
@@ -3284,7 +3284,7 @@ HELP_SHORT = {   # one short line per command in /help (anything not here is sho
     "engage": "Suggestions, starboard, birthdays, counting…", "birthday set": "Save your birthday",
     "birthday remove": "Forget your birthday", "birthday list": "Upcoming birthdays",
     "vc drag": "Pull a member into your voice channel",
-    "vc lock": "Hide your VC · people inside keep stream & chat", "vc unlock": "Open the VC for everyone again",
+    "vc lock": "Hide your VC · people inside keep stream & chat", "vc dragall": "Pull everyone in voice into your VC", "vc unlock": "Open the VC for everyone again",
     "security shield": "Guardian: Bot Shield, Owner Approval, Panic", "mod profile": "A member's full record card",
     "mod note": "Private staff note on a member", "mod staffstats": "Staff activity + inactive staff",
     "birthday wish": "Neon birthday banner for a member", "birthday banner": "Set the birthday banner picture",

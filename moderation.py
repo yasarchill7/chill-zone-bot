@@ -1497,6 +1497,26 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
             return await reply(inter, "❌ Join a voice channel first, or pick one.", ephemeral=True)
         await voice_edit(inter, member, "move_members", f"🧲 Dragged to {to.mention}:", voice_channel=to)
 
+    @voice_g.command(name="dragall", description="Pull everyone in voice into your VC (or the one you pick)")
+    @app_commands.describe(channel="Where to bring them (empty = the VC you're in)")
+    async def v_dragall(inter: discord.Interaction,
+                        channel: Optional[Union[discord.VoiceChannel, discord.StageChannel]] = None):
+        import quickcmds
+        if not await need(inter, move_members=True):
+            return
+        to = channel or (inter.user.voice.channel if inter.user.voice else None)
+        if to is None:
+            return await reply(inter, "❌ Join a voice channel first, or pick one.", ephemeral=True)
+        await inter.response.defer()
+        moved, failed = await quickcmds.drag_all(inter.guild, to, audit_reason(inter, "drag all"))
+        if not moved and not failed:
+            return await inter.followup.send(embed=ui.error_card(f"Nobody else is in voice (everyone is in {to.mention})."))
+        lines = [f"{ui.icon('cz_people', '👥')}  **{moved}** people  ›  {to.mention}"]
+        if failed:
+            lines.append(f"-# {failed} couldn't be moved (missing permission)")
+        await inter.followup.send(embed=ui.done_card("cz_move", "🧲", "Dragged Everyone", lines, inter.user),
+                                  allowed_mentions=discord.AllowedMentions.none())
+
     @voice_g.command(name="disconnect", description="Disconnect a member from voice")
     async def v_disconnect(inter: discord.Interaction, member: discord.Member):
         await voice_edit(inter, member, "move_members", "📴 Disconnected", voice_channel=None)

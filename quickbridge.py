@@ -110,6 +110,41 @@ _add("musicsettings", ("music", "settings"), "exact")
 _add("birthdays", ("birthday", "list"), "exact")
 _add("verification verify", ("verification", "setup"), "exact")
 _add("counters statschannels", ("counters", "setup"), "exact")
+_add("lockdown", ("lockdown",), "text")
+_add("template templates", ("template", "preset"), "text")
+_add("afk", ("afk",), "text")
+_add("vcstatus", ("vcstatus",), "exact")
+# ---- more music ----
+_add("jump", ("jump",), "text")
+_add("movesong", ("movesong",), "text")
+_add("removedupes dedupe", ("removedupes",), "exact")
+# ---- games ----
+for _w, _g in (("ttt", "tictactoe"), ("tictactoe", "tictactoe"), ("connect4", "connect4"), ("c4", "connect4"),
+               ("rps", "rps"), ("memory", "memory"), ("snakeladder", "snakeladder"), ("quizbattle", "quizbattle")):
+    _add(_w, ("game", _g), "either")
+for _w, _g in (("trivia", "trivia"), ("hangman", "hangman"), ("typerace", "typerace"), ("scramble", "scramble"),
+               ("guessnumber", "guess"), ("battleship", "battleship"), ("wordchain", "wordchain"),
+               ("minesweeper", "minesweeper"), ("2048", "2048"), ("blackjack", "blackjack"), ("bj", "blackjack"),
+               ("higherlower", "higherlower"), ("hilo", "higherlower"), ("reaction", "reaction"), ("slots", "slots"),
+               ("gamelb", "leaderboard")):
+    _add(_w, ("game", _g), "exact")
+# ---- more love ----
+_add("marry", ("love", "marry"), "target")
+_add("crush", ("love", "crush"), "target")
+_add("gift", ("love", "gift"), "target")
+_add("divorce", ("love", "divorce"), "exact")
+_add("breakup", ("love", "breakup"), "exact")
+_add("date", ("love", "date"), "exact")
+_add("anniversary", ("love", "anniversary"), "exact")
+# ---- more stats ----
+_add("topchat", ("stats", "messages"), "exact")
+_add("topvc", ("stats", "voice"), "exact")
+_add("joins", ("stats", "joins"), "exact")
+_add("boosters", ("stats", "boosters"), "exact")
+_add("topemojis", ("stats", "emojis"), "exact")
+_add("musicstats", ("stats", "music"), "exact")
+_add("whoinvited", ("stats", "whoinvited"), "target")
+_add("invitecodes", ("stats", "invitecodes"), "exact")
 
 
 # --------------------------------------------------------------------------- interaction stand-in
