@@ -7,6 +7,7 @@ Matching tries hard to pick the *right* song: the words of the request must be i
 title (album and singers count too), the original wins over remix / lofi / 8D versions unless
 the request asks for one, and "song", "dj", "tamil", "lyrics", "from …" filler is ignored.
 """
+import difflib
 import html
 import re
 import threading
@@ -26,6 +27,33 @@ status = {"ok": None, "checked": 0.0, "note": "not tested yet"}
 
 def _words(text):
     return [w for w in re.findall(r"[a-z0-9]+", (text or "").lower())]
+
+
+def _norm(w):
+    """Tamil spellings in English vary a lot: kanne / kanney / kannae, thalaivaa / thalaiva, azhagu / alagu."""
+    w = w.lower()
+    for a, b in (("zh", "l"), ("th", "t"), ("dh", "d"), ("sh", "s"), ("ph", "f"), ("bh", "b"), ("w", "v"),
+                 ("aa", "a"), ("ee", "i"), ("oo", "u"), ("ae", "e"), ("ay", "ai")):
+        w = w.replace(a, b)
+    w = re.sub(r"(.)\1+", r"\1", w)          # nn -> n
+    if len(w) > 3 and w[-1] in "y":
+        w = w[:-1]
+    if len(w) > 3 and w[-1] in "eaiu" and w[-2] in "eaiu":
+        w = w[:-1]
+    return w
+
+
+def _same(a, b):
+    if a == b:
+        return True
+    na, nb = _norm(a), _norm(b)
+    if na == nb:
+        return True
+    return len(na) >= 4 and len(nb) >= 4 and difflib.SequenceMatcher(None, na, nb).ratio() >= 0.8
+
+
+def _has(word, words):
+    return any(_same(word, w) for w in words)
 
 
 def clean(text):
@@ -58,12 +86,12 @@ def _score(song, want, raw_words):
     extra = set(_words(song["album"] + " " + song["artists"]))
     if not want:
         return 0
-    in_title = sum(1 for w in want if w in title)
-    in_rest = sum(1 for w in want if w not in title and w in extra)
+    in_title = sum(1 for w in want if _has(w, title))
+    in_rest = sum(1 for w in want if not _has(w, title) and _has(w, extra))
     missing = len(want) - in_title - in_rest
     score = in_title * 3 + in_rest * 1.5 - missing * 2.5
     # the title should be mostly the words that were asked for
-    score -= 0.6 * len([w for w in title if w not in want and w not in FILLER])
+    score -= 0.6 * len([w for w in title if not _has(w, want) and w not in FILLER])
     asked_version = VERSIONS & set(raw_words)
     has_version = VERSIONS & (title | set(_words(song["album"])))
     if has_version and not asked_version:
