@@ -1122,6 +1122,10 @@ def ydl_extract(query, options):
     If YouTube refuses the cookies, try once more signed out (the PO-token helper vouches for us)
     before anyone falls back to SoundCloud."""
     flat = bool(options.get("extract_flat"))
+    q = str(query)
+    youtube_kind = q.startswith("ytsearch") or "youtu" in q or not q.startswith("http")
+    if youtube_kind and cookiecare.youtube_resting():
+        return None                      # YouTube blocked us a moment ago: go straight to JioSaavn (faster)
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(query, download=False)
     if not _has_audio(info, flat) and options.get("cookiefile") and "scsearch" not in str(query):

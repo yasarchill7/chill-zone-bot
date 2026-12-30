@@ -59,6 +59,16 @@ def _jio():
         return "not loaded"
 
 
+REST = 10 * 60
+
+
+def youtube_resting():
+    """True for 10 minutes after YouTube refused both ways, so songs don't wait on YouTube
+    every time. After that YouTube is tried again (and if it works, it's used again)."""
+    st = state
+    return bool(st["failing_since"]) and time.time() - st["blocked_at"] < REST and st["ok_at"] < st["blocked_at"]
+
+
 def youtube_blocked():
     """Kept for older callers: same as a failed lookup."""
     youtube_failed()
