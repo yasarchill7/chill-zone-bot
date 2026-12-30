@@ -3447,12 +3447,13 @@ class HelpPanel(discord.ui.LayoutView):
             f"> **{total:,}** commands  ·  **{servers:,}** servers  ·  **{members:,}** members\n"
             f"> **{today:,}** commands used today  ·  **{lifetime:,}** all-time"))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
-        blocks = []
-        for key, (e, f, title, sub) in HELP_CATEGORIES.items():
-            if self.data[key]:
-                blocks.append(f"> {_ui.icon(e, f)}  **{title}**  ·  `{len(self.data[key])}`\n"
-                              f"> -# {HELP_HOME_SHORT.get(key, sub)}")
-        box.add_item(discord.ui.TextDisplay("\n> \n".join(blocks)))          # a light gap between modules
+        modules = sum(1 for key in HELP_CATEGORIES if self.data[key])
+        box.add_item(discord.ui.TextDisplay(                                  # short "why me" instead of the long module list
+            f"> {_ui.icon('cza_spark', '✨')}  **{_ui.fancy('Why CHILL ZONE')}**\n"
+            f"> {_ui.icon('cz_headset', '🎧')}  Music & Tamil FM that keeps playing  ·  `/play`\n"
+            f"> {_ui.icon('cz_shield', '🛡️')}  Anti-nuke & anti-raid on guard 24/7  ·  `/security`\n"
+            f"> {_ui.icon('cz_game', '🎮')}  Games, love & memes for everyone  ·  `/game`\n"
+            f"> -# {modules} modules  ·  open any of them from the menu below"))
         box.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.large))
         box.add_item(discord.ui.TextDisplay(
             f"> {_ui.icon('cza_spark', '⚡')}  **{_ui.fancy('Quick commands')}**\n"
