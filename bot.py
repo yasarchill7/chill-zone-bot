@@ -1370,6 +1370,9 @@ servertemplate.setup(bot)
 _sys.modules.pop("quickbridge", None)
 import quickbridge
 quickbridge.setup(bot)
+_sys.modules.pop("vclock", None)
+import vclock
+vclock.setup(bot)
 _sys.modules.pop("cookiecare", None)
 import cookiecare
 cookiecare.setup(bot, YDL_OPTIONS, yt_dlp)
@@ -3134,7 +3137,7 @@ HELP_HOME_SHORT = {   # short one-liners for the Home page (fit one line on a ph
     "general": "Templates, ping, user info",
 }
 HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
-    "join": "voice", "move": "voice", "leaderboard": "voice", "leave": "voice", "24_7": "voice", "vcstatus": "voice", "tempvoice": "voice",
+    "vc": "voice", "join": "voice", "move": "voice", "leaderboard": "voice", "leave": "voice", "24_7": "voice", "vcstatus": "voice", "tempvoice": "voice",
     "mute": "voice", "unmute": "voice", "deafen": "voice", "undeafen": "voice",
     "automod": "automod", "warnrules": "automod",
     "welcome": "greetings", "invites": "greetings", "ticket": "moderation",
@@ -3280,7 +3283,8 @@ HELP_SHORT = {   # one short line per command in /help (anything not here is sho
     "invites": "Invite leaderboard", "filter": "Bass boost, nightcore, 8D…", "rank": "Your level card", "bump setup": "DISBOARD bump reminder",
     "engage": "Suggestions, starboard, birthdays, counting…", "birthday set": "Save your birthday",
     "birthday remove": "Forget your birthday", "birthday list": "Upcoming birthdays",
-    "voice drag": "Pull a member into your voice channel",
+    "vc drag": "Pull a member into your voice channel",
+    "vc lock": "Hide your VC · people inside keep stream & chat", "vc unlock": "Open the VC for everyone again",
     "security shield": "Guardian: Bot Shield, Owner Approval, Panic", "mod profile": "A member's full record card",
     "mod note": "Private staff note on a member", "mod staffstats": "Staff activity + inactive staff",
     "birthday wish": "Neon birthday banner for a member", "birthday banner": "Set the birthday banner picture",

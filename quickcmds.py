@@ -36,7 +36,8 @@ RULE_FOR = {"timeout": "timeouts", "untimeout": "timeouts", "ban": "bans", "unba
             "unhide": "edit_channels", "slowmode": "edit_channels", "nick": "nicknames", "role": "give_roles",
             "vcmute": "server_mutes", "vcunmute": "server_mutes", "vcdeafen": "server_mutes",
             "vcundeafen": "server_mutes", "vckick": "move_members", "drag": "move_members",
-            "warn": "timeouts", "warnings": None, "clearwarns": "timeouts"}
+            "warn": "timeouts", "warnings": None, "clearwarns": "timeouts",
+            "vc": "edit_channels", "vclock": "edit_channels", "vcunlock": "edit_channels"}
 ALIASES = {"mute": "vcmute", "unmute": "vcunmute", "df": "vcdeafen", "deaf": "vcdeafen", "deafen": "vcdeafen", "vcdf": "vcdeafen",
            "undf": "vcundeafen", "undeaf": "vcundeafen", "undeafen": "vcundeafen", "vcundf": "vcundeafen",
            "to": "timeout", "untimeout": "untimeout", "uto": "untimeout", "purge": "clear", "nickname": "nick",
@@ -54,6 +55,7 @@ HELP = [
     ("cz_headset", "🎧", "mute @user  ·  unmute @user", "server mute  ·  `mute here` = everyone in your VC  ·  tag many: `mute @a @b`"),
     ("cz_speaker", "🔇", "df @user  ·  undf @user", "server deafen (also deaf / deafen / undeaf / undeafen)  ·  `df here`  ·  vckick @user"),
     ("cz_move", "🧲", "drag @user", "pulls them into your voice channel  ·  drag @user #vc"),
+    ("cz_lock", "🔒", "vc lock  ·  vc unlock", "hide your VC from others · people inside keep stream & chat"),
     ("cz_warn", "⚠️", "warn @user reason", "warnings @user  ·  clearwarns @user"),
     ("cza_music", "🎵", "join  ·  leave  ·  play song name", "skip · previous · pause · resume · stop · loop · autoplay"),
     ("cz_list", "📋", "queue  ·  np  ·  volume 50", "shuffle · clearqueue · remove 3 · 247"),
@@ -181,7 +183,8 @@ QUICK_SECTIONS = {   # key: (icon, fallback, title, short line, [(command, what 
         ("mute @user", "server mute"), ("unmute @user", "server unmute"),
         ("df @user", "server deafen  ·  also `deaf`"), ("undf @user", "undeafen  ·  also `undeaf`"),
         ("mute here", "everyone in your VC  ·  `unmute` `df` `undf here`"), ("mute @a @b", "several people at once"),
-        ("drag @user", "pull into your VC  ·  add #vc to pick"), ("vckick @user", "disconnect from VC")]),
+        ("drag @user", "pull into your VC  ·  add #vc to pick"), ("vckick @user", "disconnect from VC"),
+        ("vc lock  ·  vc unlock", "hide your VC · people inside keep stream & chat")]),
     "music": ("cza_music", "🎵", "Music", "play, skip, queue, volume", [
         ("play song name", "play, or add to the queue"), ("join  ·  leave", "bot joins / leaves"),
         ("skip  ·  previous", "next / last song"), ("pause  ·  resume  ·  stop", "playback"),
@@ -369,6 +372,24 @@ async def voice_many(word, args, message):
 async def run(word, args, message):
     guild, author, ch = message.guild, message.author, message.channel
     why = lambda extra="": f"{author} (quick command){': ' + extra if extra else ''}"[:500]
+    if word == "vc":                                    # "vc lock" / "vc unlock"
+        if not args or args[0].lower() not in ("lock", "unlock"):
+            return None
+        word, args = ("vclock" if args[0].lower() == "lock" else "vcunlock"), args[1:]
+    if word in ("lock", "unlock") and len(args) == 1 and re.fullmatch(r"<#\d+>", args[0]):
+        picked = guild.get_channel(int(re.sub(r"\D", "", args[0])))
+        if isinstance(picked, (discord.VoiceChannel, discord.StageChannel)):
+            word = "vc" + word                          # "lock #vc" = the same VC lock
+    if word in ("vclock", "vcunlock"):
+        if len(args) > 1 or (args and not re.fullmatch(r"<#\d+>", args[0])):
+            return None
+        vc = guild.get_channel(int(re.sub(r"\D", "", args[0]))) if args else \
+            (author.voice.channel if author.voice else None)
+        if not isinstance(vc, (discord.VoiceChannel, discord.StageChannel)):
+            return ui.error_card("Join a voice channel first, or add the VC: `vc lock #vc`.")
+        import vclock
+        ok, result = await (vclock.lock(vc, author) if word == "vclock" else vclock.unlock(vc, author))
+        return vclock.card(ok, result, author, locking=word == "vclock")
     if word in VOICE_MULTI and args and (args[0].lower() in ("here", "all", "vc")
                                          or sum(1 for a in args if re.fullmatch(r"<@!?\d+>", a)) > 1):
         return await voice_many(word, args, message)

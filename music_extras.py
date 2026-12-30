@@ -64,7 +64,7 @@ COMMANDS_TEXT = (
     "**🔊 VOICE**\n"
     "`/join` / `/move` — Bring the bot to your channel\n"
     "`/vcstatus` — Voice channel & player status\n"
-    "`/voice lock` / `/voice unlock` — Lock a voice channel (Manage Channels)\n\n"
+    "`/vc lock` / `/vc unlock` — Hide your VC from others; people inside keep stream & chat\n\n"
     "**⚙️ ADMIN**\n"
     "`/music defaultvolume` / `/music settings` — Server music settings (Manage Server)"
 )

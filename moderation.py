@@ -147,7 +147,7 @@ COMMANDS_TEXT = (
     "`/note add` · `list` · `remove` — Private mod notes\n"
     "`/nickname set` · `reset` · `tag`  •  `/role add` · `remove` · `temp` · `list`\n"
     "Right-click: **Report message** · **Warn member** · **User info**\n"
-    "`/voice move` · `disconnect`  •  `/lock` works on voice channels too\n"
+    "`/vc lock` · `unlock` · `move` · `drag` · `disconnect`\n"
     "`/quarantine` · `/unquarantine`\n"
 
     "`/automod toggle` · `status` · `antispam` · `antilink` · ... — Auto moderation\n"
@@ -711,7 +711,7 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
     note_g = group("note", "Private moderator notes about members", moderate_members=True)
     nick_g = group("nickname", "Change or reset a member's nickname", manage_nicknames=True)
     role_g = group("role", "Give, take or list a member's roles", manage_roles=True)
-    voice_g = group("voice", "Move members to another VC or disconnect them", move_members=True)
+    voice_g = group("vc", "Lock / unlock a VC, move, drag or disconnect members", move_members=True)
     automod_g = group("automod", "Automatic moderation of messages", manage_guild=True)
     mod_g = group("mod", "Moderation setup for this server", manage_guild=True)
 
@@ -1502,22 +1502,35 @@ def setup_moderation(bot, log_channel_id, home_guild_id=None):
         await voice_edit(inter, member, "move_members", "📴 Disconnected", voice_channel=None)
 
     async def vc_lock(inter, channel, lock):
+        """Lock = hide the VC from everyone else; the people inside get a temporary role that can
+        talk, stream, watch and chat. Unlock = old permissions back, role deleted. (vclock.py)"""
+        import vclock
         if not await need(inter, manage_channels=True):
             return
         if channel is None and inter.user.voice:
             channel = inter.user.voice.channel
         if channel is None:
             return await reply(inter, "❌ Join a voice channel or pick one in the command.", ephemeral=True)
-        why = "voice lock" if lock else "voice unlock"
-        # the bot keeps its own access so music never breaks
-        err = await edit_overwrite(inter, channel, inter.guild.me, why, connect=True, speak=True)
-        err = err or await edit_overwrite(inter, channel, inter.guild.default_role, why,
-                                          connect=False if lock else None)
-        if err:
-            return await reply(inter, f"❌ Couldn't change that channel: {err}", ephemeral=True)
-        await reply(inter, f"{'🔒 Locked' if lock else '🔓 Unlocked'} {channel.mention}\n" +
-                    ("-# New members can't join  ·  people inside can stay" if lock else
-                     "-# Everyone can join again"))
+        await inter.response.defer()
+        ok, result = await (vclock.lock(channel, inter.user) if lock else vclock.unlock(channel, inter.user))
+        await inter.followup.send(embed=vclock.card(ok, result, inter.user, locking=lock),
+                                  allowed_mentions=discord.AllowedMentions.none())
+        if ok:
+            await log_embed(inter.guild, discord.Embed(
+                title="VC locked" if lock else "VC unlocked",
+                description=f"{channel.mention} by {inter.user.mention}", color=COLORS["note"]))
+
+    @voice_g.command(name="lock", description="Lock your VC: hidden from everyone else, people inside keep full access")
+    @app_commands.describe(channel="Voice channel (empty = the one you're in)")
+    async def v_lock(inter: discord.Interaction,
+                     channel: Optional[Union[discord.VoiceChannel, discord.StageChannel]] = None):
+        await vc_lock(inter, channel, True)
+
+    @voice_g.command(name="unlock", description="Unlock a VC: everyone can see and join again")
+    @app_commands.describe(channel="Voice channel (empty = the one you're in)")
+    async def v_unlock(inter: discord.Interaction,
+                       channel: Optional[Union[discord.VoiceChannel, discord.StageChannel]] = None):
+        await vc_lock(inter, channel, False)
 
     # ===================================================== /jail and /quarantine ====
     # jail       = member only sees the jail channel (set with /mod jailchannel)
