@@ -735,6 +735,7 @@ async def _resolve_stream(track):
 
     info = await loop.run_in_executor(None, fetch)
 
+    track["_signed_out"] = bool(info.get("_cz_signed_out"))
     track["_info_json"] = await loop.run_in_executor(None, info_json, info)
     track["stream_url"] = info["url"]
     track["stream_headers"] = info.get("http_headers") or {}
@@ -1071,6 +1072,14 @@ except ImportError:
     EJS_STATUS = 'MISSING -> run: pip install -U "yt-dlp[default]"'
 RUNTIME_STATUS = JS_RUNTIME or "NOT FOUND -> install Deno (YouTube lookups are slow without it)"
 print("[youtube] yt-dlp " + YTDLP_VERSION + " | JS runtime: " + RUNTIME_STATUS + " | yt-dlp-ejs: " + EJS_STATUS)
+try:
+    import importlib.metadata as _md
+    _pot = _md.version("bgutil-ytdlp-pot-provider")
+    _pot_home = os.path.isdir(os.path.expanduser("~/bgutil-ytdlp-pot-provider/server/node_modules"))
+    POT_STATUS = f"{_pot} ({'ready' if _pot_home else 'plugin only, helper not built'})"
+except Exception:
+    POT_STATUS = "not installed"
+print("[youtube] PO-token helper: " + POT_STATUS)
 
 # ---- fast YouTube client ----------------------------------------------------
 # speedtest.py showed "android_vr" finds the audio in ~2s (default clients ~6s).
@@ -1104,10 +1113,25 @@ def _has_audio(info, flat=False):
 
 
 def ydl_extract(query, options):
-    """yt-dlp lookup: fast client first, default clients as a fallback."""
+    """yt-dlp lookup: fast client first, default clients as a fallback.
+    If YouTube refuses the cookies, try once more signed out (the PO-token helper vouches for us)
+    before anyone falls back to SoundCloud."""
     flat = bool(options.get("extract_flat"))
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(query, download=False)
+    if not _has_audio(info, flat) and options.get("cookiefile") and "scsearch" not in str(query):
+        signed_out = {k: v for k, v in options.items() if k != "cookiefile"}
+        with yt_dlp.YoutubeDL(signed_out) as ydl:
+            retry = ydl.extract_info(query, download=False)
+        if _has_audio(retry, flat):
+            print("[youtube] cookies refused, but it worked signed out (PO token)")
+            cookiecare.youtube_ok(signed_out=True)
+            if isinstance(retry, dict):
+                retry["_cz_signed_out"] = True
+            return retry
+        cookiecare.youtube_failed()          # both ways failed: now the creator may get a DM
+    elif _has_audio(info, flat):
+        cookiecare.youtube_ok()
     if _has_audio(info, flat) or "extractor_args" not in options:
         return info
 
@@ -2051,7 +2075,8 @@ async def start_next(ctx):
             proc = subprocess.Popen(
                 [_sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--no-playlist",
                  "-f", "bestaudio/best" if "soundcloud.com" in str(track.get("url")) else YDL_OPTIONS["format"],
-                 "--cookies", YDL_OPTIONS["cookiefile"], "-o", "-", *source_args],
+                 *([] if track.get("_signed_out") else ["--cookies", YDL_OPTIONS["cookiefile"]]),
+                 "-o", "-", *source_args],
                 stdout=subprocess.PIPE, stderr=None)
             ytdlp_pipes[guild_id] = proc
             pipe_opts = {"before_options": f"-ss {seek}" if seek > 0 else "", "options": opts["options"]}

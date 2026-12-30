@@ -16,10 +16,12 @@ import discord
 CREATOR_ID = 796999898120585227
 COOKIE_FILE = "youtube_cookies.txt"          # inside the data folder (run.py chdirs there)
 MARKER = ".cookies_from_dm"                   # tells run.py not to overwrite DM'd cookies on restart
-ALERT_EVERY = 12 * 3600
+ALERT_EVERY = 24 * 3600                       # at most one DM a day
+ALERT_AFTER = 30 * 60                         # and only if YouTube kept failing for 30 minutes
 BOT_CHECK = "confirm you"                     # "Sign in to confirm you're not a bot"
 
-state = {"blocked_at": 0.0, "ok_at": 0.0, "alerted_at": 0.0, "started": time.time()}
+state = {"blocked_at": 0.0, "ok_at": 0.0, "alerted_at": 0.0, "started": time.time(),
+         "failing_since": 0.0, "signed_out_ok_at": 0.0}
 _bot = None
 _ydl_options = None
 _yt_dlp = None
@@ -40,15 +42,25 @@ class YdlLogger:
 
     def error(self, msg):
         if BOT_CHECK in msg:
-            print("ERROR: [youtube] blocked: sign-in / bot check (cookies need refreshing)")
-            youtube_blocked()
+            print("[youtube] bot check on this lookup (trying signed out, then SoundCloud)")
+            state["blocked_at"] = time.time()
         else:
             print(msg)
 
 
 def youtube_blocked():
-    state["blocked_at"] = time.time()
-    if time.time() - state["alerted_at"] < ALERT_EVERY or _bot is None:
+    """Kept for older callers: same as a failed lookup."""
+    youtube_failed()
+
+
+def youtube_failed():
+    """Both the cookies and the signed-out retry failed. DM the creator only if this keeps
+    happening for a while (one bad song is not worth a DM), and at most once a day."""
+    now = time.time()
+    state["blocked_at"] = now
+    if not state["failing_since"]:
+        state["failing_since"] = now
+    if now - state["failing_since"] < ALERT_AFTER or now - state["alerted_at"] < ALERT_EVERY or _bot is None:
         return
     state["alerted_at"] = time.time()
     try:
@@ -57,14 +69,19 @@ def youtube_blocked():
         pass
 
 
-def youtube_ok():
+def youtube_ok(signed_out=False):
     state["ok_at"] = time.time()
+    state["failing_since"] = 0.0
+    if signed_out:
+        state["signed_out_ok_at"] = time.time()
 
 
 async def _alert_creator():
     import creator_dm as cdm
-    ok = await cdm.send("cz_warn", "⚠️", "YouTube is blocking me", "songs now come from the SoundCloud backup", [
-        ("cz_info", "ℹ️", "What happened", "YouTube stopped accepting the cookies, so remixes or other versions may play."),
+    ok = await cdm.send("cz_warn", "⚠️", "YouTube needs new cookies", "music still plays from the SoundCloud backup", [
+        ("cz_info", "ℹ️", "What happened", "For 30 minutes YouTube refused both the cookies and the signed-out way, "
+                                           "so some songs come from SoundCloud (remixes may differ)."),
+        ("cz_timer", "⏰", "No rush", "Nothing is broken. I'll only remind you once a day."),
         "",
         f"{ui_icon('cz_spark', '✨')}  **Fix in 2 minutes** (spare Google account)",
         "`1`  Edge → **InPrivate** window (Ctrl+Shift+N) → sign in on YouTube",
