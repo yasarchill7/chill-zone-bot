@@ -1080,6 +1080,11 @@ try:
 except Exception:
     POT_STATUS = "not installed"
 print("[youtube] PO-token helper: " + POT_STATUS)
+try:
+    import jiosaavn as _js
+    _js.self_test(YDL_OPTIONS, yt_dlp)
+except Exception as _e:
+    print(f"[jiosaavn] self-test not started: {_e!r}")
 
 # ---- fast YouTube client ----------------------------------------------------
 # speedtest.py showed "android_vr" finds the audio in ~2s (default clients ~6s).
@@ -1196,6 +1201,15 @@ def soundcloud_lookup(text):
         text = youtube_title(text) or ""
     if not text or text.startswith("http"):
         return None
+    # 1) JioSaavn: original songs (Tamil and other Indian languages), no cookies needed
+    try:
+        import jiosaavn
+        found = jiosaavn.lookup(text, YDL_OPTIONS, yt_dlp)
+        if found and _usable(found):
+            return found
+    except Exception as exc:
+        print(f"[fallback] JioSaavn error: {type(exc).__name__}: {exc}")
+    # 2) SoundCloud, only when JioSaavn has nothing close
     print(f"[fallback] YouTube failed, trying SoundCloud: {text[:60]}")
     opts = {k: v for k, v in YDL_OPTIONS.items() if k not in ("default_search", "cookiefile")}
     opts["noplaylist"] = True

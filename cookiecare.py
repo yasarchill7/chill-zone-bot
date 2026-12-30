@@ -48,6 +48,17 @@ class YdlLogger:
             print(msg)
 
 
+def _jio():
+    try:
+        import jiosaavn
+        st = jiosaavn.status
+        if st["ok"] is None:
+            return "checking…"
+        return ("✅ working" if st["ok"] else "❌ not reachable") + f"  ·  {st['note']}"
+    except Exception:
+        return "not loaded"
+
+
 def youtube_blocked():
     """Kept for older callers: same as a failed lookup."""
     youtube_failed()
@@ -78,7 +89,7 @@ def youtube_ok(signed_out=False):
 
 async def _alert_creator():
     import creator_dm as cdm
-    ok = await cdm.send("cz_warn", "⚠️", "YouTube needs new cookies", "music still plays from the SoundCloud backup", [
+    ok = await cdm.send("cz_warn", "⚠️", "YouTube needs new cookies", "music still plays from the JioSaavn / SoundCloud backup", [
         ("cz_info", "ℹ️", "What happened", "For 30 minutes YouTube refused both the cookies and the signed-out way, "
                                            "so some songs come from SoundCloud (remixes may differ)."),
         ("cz_timer", "⏰", "No rush", "Nothing is broken. I'll only remind you once a day."),
@@ -206,6 +217,7 @@ async def _status(message):
     rows = [("cz_play", "▶️", "YouTube", "✅ working" if ok else "❌ blocked → send me a new cookies .txt"),
             ("cz_clip", "📎", "Cookies", age),
             ("cz_warn", "⚠️", "Last block", _ago(state["blocked_at"])),
+            ("cz_headset", "🎧", "JioSaavn backup", _jio()),
             ("cz_gauge", "📡", "Gateway", f"`{round(_bot.latency * 1000)} ms`"),
             ("cz_server", "🏠", "Servers", f"{len(_bot.guilds)}  ·  playing in {vcs} VC"),
             ("cz_timer", "⏱️", "Uptime", f"{up // 3600}h {up % 3600 // 60}m")]
