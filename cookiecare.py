@@ -9,6 +9,7 @@
 import asyncio
 import hashlib
 import os
+import json
 import time
 
 import discord
@@ -80,12 +81,18 @@ def start_youtube_check(test):
                 ok = bool(test())
             except Exception:
                 ok = False
+            was = state.get("yt_up")
             if ok:
-                youtube_ok()
+                youtube_ok()                        # also sends "YouTube is back" if it was blocked
             else:
                 state["blocked_at"] = time.time()
                 if not state["failing_since"]:
                     state["failing_since"] = time.time()
+                last = _load_alerted()
+                if was is True or (was is None and time.time() - last > 12 * 3600):
+                    _save_alerted(time.time())
+                    _notify("blocked")              # right away, once per block
+                state["yt_up"] = False
             print(f"[youtube] background check: {'working' if ok else 'blocked, songs come from JioSaavn'}")
             time.sleep(30 * 60)
     threading.Thread(target=loop, daemon=True).start()
@@ -111,39 +118,84 @@ def youtube_failed():
     state["blocked_at"] = now
     if not state["failing_since"]:
         state["failing_since"] = now
-    if not ALERTS_ON or now - state["failing_since"] < ALERT_AFTER or now - state["alerted_at"] < ALERT_EVERY \
-            or _bot is None:
-        return
-    state["alerted_at"] = time.time()
-    try:
-        asyncio.run_coroutine_threadsafe(_alert_creator(), _bot.loop)
-    except Exception:
-        pass
+    # a song lookup just found YouTube blocked: if it was working before, tell the creator right away
+    if state.get("yt_up") is True:
+        state["yt_up"] = False
+        _save_alerted(now)
+        _notify("blocked")
 
 
 def youtube_ok(signed_out=False):
     state["ok_at"] = time.time()
     state["failing_since"] = 0.0
+    if state.get("yt_up") is False:
+        _notify("back")
+    state["yt_up"] = True
     if signed_out:
         state["signed_out_ok_at"] = time.time()
 
 
 async def _alert_creator():
     import creator_dm as cdm
-    ok = await cdm.send("cz_warn", "⚠️", "YouTube needs new cookies", "music still plays from the JioSaavn / SoundCloud backup", [
-        ("cz_info", "ℹ️", "What happened", "For 30 minutes YouTube refused both the cookies and the signed-out way, "
-                                           "so some songs come from SoundCloud (remixes may differ)."),
-        ("cz_timer", "⏰", "No rush", "Nothing is broken. I'll only remind you once a day."),
+    spotify = bool(os.environ.get("SPOTIFY_CLIENT_ID") and os.environ.get("SPOTIFY_CLIENT_SECRET"))
+    rows = [
+        ("cz_info", "ℹ️", "What happened", "YouTube is blocking this server's internet address"),
+        ("cz_headset", "🎧", "Music", "still plays · songs come from JioSaavn (original versions)"),
+        ("cz_reset", "🔄", "Automatic", "I re-check YouTube every 30 min and switch back by myself"),
         "",
-        f"{ui_icon('cz_spark', '✨')}  **Fix in 2 minutes** (spare Google account)",
-        "`1`  Edge → **InPrivate** window (Ctrl+Shift+N) → sign in on YouTube",
-        "`2`  Open `youtube.com/robots.txt` → export cookies with the extension",
-        "`3`  Close the InPrivate window **without signing out**",
-        "`4`  **Send me the cookies .txt file here** in this DM",
-    ], "-# DM `botstatus` any time to check  ·  never paste cookies in a server channel",
-        cdm.NEON_ORANGE, "YouTube")
+        f"{ui_icon('cz_spark', '✨')}  **What you can do**",
+        "`1`  **Nothing** is required · music keeps playing",
+        "`2`  Optional · fresh cookies: Edge **InPrivate** → sign in on YouTube → open "
+        "`youtube.com/robots.txt` → export cookies → close **without signing out** → send the .txt here",
+    ]
+    if not spotify:
+        rows += ["`3`  Best song matching · **Spotify keys** (free): developer.spotify.com → Dashboard → "
+                 "**Create app** → copy Client ID + Client Secret → Railway → **Variables** → "
+                 "`SPOTIFY_CLIENT_ID` · `SPOTIFY_CLIENT_SECRET`"]
+    else:
+        rows += [f"`3`  {ui_icon('cz_ok', '✅')} Spotify song finder is on"]
+    ok = await cdm.send("cz_warn", "⚠️", "YouTube blocked", "music keeps playing from JioSaavn", rows,
+                        "-# DM `botstatus` any time  ·  never paste cookies or keys in a server channel",
+                        cdm.NEON_ORANGE, "YouTube")
     if ok:
-        print("[cookies] alert sent to the creator")
+        print("[cookies] YouTube-blocked alert sent to the creator")
+
+
+async def _back_creator():
+    import creator_dm as cdm
+    await cdm.send("cz_ok", "✅", "YouTube is back", "songs come from YouTube again", [
+        ("cz_play", "▶️", "Music", "YouTube works on this server again"),
+        ("cz_headset", "🎧", "Backup", "JioSaavn stays ready if YouTube blocks again")],
+        None, cdm.NEON_GREEN, "YouTube")
+
+
+def _alert_file():
+    return os.path.join(os.environ.get("DATA_DIR") or ".", "yt_alert.json")
+
+
+def _load_alerted():
+    try:
+        with open(_alert_file(), encoding="utf-8") as f:
+            return float(json.load(f).get("alerted_at", 0))
+    except Exception:
+        return 0.0
+
+
+def _save_alerted(t):
+    try:
+        with open(_alert_file(), "w", encoding="utf-8") as f:
+            json.dump({"alerted_at": t}, f)
+    except Exception:
+        pass
+
+
+def _notify(kind):
+    if _bot is None:
+        return
+    try:
+        asyncio.run_coroutine_threadsafe(_alert_creator() if kind == "blocked" else _back_creator(), _bot.loop)
+    except Exception:
+        pass
 
 
 def ui_icon(name, fallback):

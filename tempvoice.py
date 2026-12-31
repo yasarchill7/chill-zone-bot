@@ -799,6 +799,7 @@ class SetupPanel(discord.ui.LayoutView):
             return await fail(inter, f"Couldn't create the channels (I need Manage Channels): {exc}")
         g = gcfg(guild.id)
         g.update(hub_id=hub.id, interface_id=iface.id, category_id=category.id, enabled=True)
+        asyncio.create_task(ensure_visible(guild))            # Community servers: add to Onboarding defaults
         _save()
         await post_interface(iface)
         await self.redraw(inter)
@@ -899,6 +900,67 @@ async def tv_panel(inter: discord.Interaction):
                           inter.user))
 
 
+# ------------------------------------------------------------- visibility ---
+def _regular_member(guild):
+    """Someone with no staff powers: what they see is what normal members see."""
+    for m in guild.members:
+        p = m.guild_permissions
+        if not m.bot and not (p.administrator or p.manage_channels or p.manage_guild or p.manage_roles):
+            return m
+    return None
+
+
+async def ensure_visible(guild, tell=False):
+    """Make sure normal members can see Join to Create (and the panel channel).
+    Community servers with Onboarding only show members their *default channels*, and channels made
+    later aren't in that list - so Join to Create is invisible to them. This adds them to the list.
+    Permission problems are reported, never changed silently."""
+    g = data["guilds"].get(str(guild.id)) or {}
+    hub = guild.get_channel(g.get("hub_id") or 0)
+    iface = guild.get_channel(g.get("interface_id") or 0)
+    chans = [c for c in (hub, iface) if c is not None]
+    if not chans:
+        return []
+    notes = []
+    m = _regular_member(guild)
+    if m is not None:
+        for c in chans:
+            if not c.permissions_for(m).view_channel:
+                where = "its category" if c.category and not c.category.permissions_for(m).view_channel else "the channel"
+                notes.append(f"{c.mention} is hidden for normal members by the permissions of {where} "
+                             f"(check @everyone / member roles → View Channel)")
+    try:
+        ob = await guild.onboarding()
+        if ob.enabled:
+            have = {getattr(d, "id", None) for d in ob.default_channels}
+            missing = [c for c in chans if c.id not in have]
+            if missing:
+                perms = guild.me.guild_permissions
+                if perms.manage_guild and perms.manage_roles:
+                    await guild.edit_onboarding(default_channels=list(ob.default_channels) + missing,
+                                                reason="Temp Voice: show Join to Create to every member")
+                    notes.append("added " + ", ".join(c.mention for c in missing) +
+                                 " to Onboarding default channels, so every member sees them now")
+                else:
+                    notes.append(", ".join(c.mention for c in missing) + " aren't in Onboarding default channels "
+                                 "(Server Settings → Onboarding → Default Channels) · I need Manage Server to add them")
+    except discord.HTTPException as exc:
+        notes.append(f"couldn't check Onboarding: {exc.text or exc.status}")
+    except AttributeError:
+        pass
+    for n in notes:
+        print(f"[tempvoice] {guild.name}: {n}")
+    if notes and tell:
+        try:
+            import creator_dm as cdm
+            await cdm.send("cz_speaker", "🔊", "Join to Create visibility", guild.name,
+                           [("cz_info", "ℹ️", "Found", n) for n in notes], None, cdm.NEON_BLUE, "Temp Voice",
+                           cooldown_key=f"tv-visible-{guild.id}", cooldown=24 * 3600)
+        except Exception:
+            pass
+    return notes
+
+
 # --------------------------------------------------------------------- setup ---
 def setup_tempvoice(bot):
     global _bot
@@ -917,5 +979,10 @@ def setup_tempvoice(bot):
             started["done"] = True
             bot.add_view(InterfacePanel())          # panel buttons keep working after restarts
             await cleanup()
+            for guild in bot.guilds:
+                try:
+                    await ensure_visible(guild, tell=True)
+                except Exception as exc:
+                    print(f"[tempvoice] visibility check failed in {guild.name}: {exc!r}")
     bot.add_listener(ready, "on_ready")
     print("🎙️ CHILL ZONE Temp Voice loaded.")
