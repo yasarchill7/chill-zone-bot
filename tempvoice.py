@@ -937,7 +937,9 @@ async def ensure_visible(guild, tell=False):
             if missing:
                 perms = guild.me.guild_permissions
                 if perms.manage_guild and perms.manage_roles:
-                    await guild.edit_onboarding(default_channels=list(ob.default_channels) + missing,
+                    # Discord replaces the whole Onboarding setup, so send the existing questions back unchanged
+                    await guild.edit_onboarding(prompts=list(ob.prompts), enabled=ob.enabled, mode=ob.mode,
+                                                default_channels=list(ob.default_channels) + missing,
                                                 reason="Temp Voice: show Join to Create to every member")
                     notes.append("added " + ", ".join(c.mention for c in missing) +
                                  " to Onboarding default channels, so every member sees them now")
@@ -945,7 +947,8 @@ async def ensure_visible(guild, tell=False):
                     notes.append(", ".join(c.mention for c in missing) + " aren't in Onboarding default channels "
                                  "(Server Settings → Onboarding → Default Channels) · I need Manage Server to add them")
     except discord.HTTPException as exc:
-        notes.append(f"couldn't check Onboarding: {exc.text or exc.status}")
+        notes.append("couldn't add them to Onboarding automatically: " + str(exc.text or exc.status).replace("\n", " · ")[:300]
+                     + " → Server Settings → Onboarding → Default Channels → add Join to Create")
     except AttributeError:
         pass
     for n in notes:
