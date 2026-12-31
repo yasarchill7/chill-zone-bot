@@ -64,13 +64,37 @@ def clean(text):
     return " ".join(w for w in _words(text) if w not in FILLER)
 
 
+def _autocomplete(q):
+    """JioSaavn's second search (the one its search box uses). Used when the main one comes back empty."""
+    r = requests.get(API, params={"__call": "autocomplete.get", "_format": "json", "_marker": "0",
+                                  "ctx": "web6dot0", "query": q}, headers=HEADERS, timeout=8)
+    r.raise_for_status()
+    out = []
+    for s in ((r.json() or {}).get("songs") or {}).get("data") or []:
+        info = s.get("more_info") or {}
+        if not s.get("url"):
+            continue
+        out.append({"title": html.unescape(s.get("title") or ""), "album": html.unescape(info.get("album") or s.get("album") or ""),
+                    "artists": html.unescape(info.get("primary_artists") or info.get("singers") or s.get("description") or ""),
+                    "url": s["url"], "duration": 0, "language": info.get("language") or ""})
+    return out
+
+
 def _search_api(q, n=10):
     r = requests.get(API, params={"__call": "search.getResults", "_format": "json", "_marker": "0",
                                   "api_version": "4", "ctx": "web6dot0", "n": str(n), "p": "1", "q": q},
                      headers=HEADERS, timeout=8)
     r.raise_for_status()
+    body = r.json() if r.content else {}
+    if not (body or {}).get("results"):
+        print(f"[jiosaavn] main search empty for '{q[:40]}' (HTTP {r.status_code}, {len(r.content)} bytes) → autocomplete")
+        try:
+            return _autocomplete(q)
+        except Exception as exc:
+            print(f"[jiosaavn] autocomplete error: {type(exc).__name__}: {exc}")
+            return []
     out = []
-    for s in (r.json() or {}).get("results") or []:
+    for s in (body or {}).get("results") or []:
         if s.get("type") not in (None, "song") or not s.get("perma_url"):
             continue
         info = s.get("more_info") or {}
@@ -105,32 +129,45 @@ def _score(song, want, raw_words):
     return score
 
 
-def search(text, n=10):
+def search(text, n=10, meta=None):
+    """meta = the real song (title / artist / album / duration) from Spotify or Apple Music, if found."""
     raw_words = _words(text)
-    want = [w for w in _words(clean(text)) if w not in VERSIONS] or _words(clean(text))
+    if meta:
+        want = [w for w in _words(clean(meta["title"])) if w not in VERSIONS] or _words(meta["title"])
+        queries = [clean(f"{meta['title']} {meta['album']}"), clean(meta["title"]), clean(f"{meta['title']} {meta['artist']}")]
+    else:
+        want = [w for w in _words(clean(text)) if w not in VERSIONS] or _words(clean(text))
+        queries = []
+    queries += [clean(text), " ".join(want)]                          # what they typed, then without "remix" etc.
     results = []
-    for q in dict.fromkeys([clean(text), " ".join(want)]):          # cleaned request, then without "remix" etc.
-        if not q:
-            continue
+    for q in dict.fromkeys(q for q in queries if q):
         try:
             results = _search_api(q, n)
         except Exception as exc:
             print(f"[jiosaavn] search error: {type(exc).__name__}: {exc}")
-            return []
+            continue
         if results:
             break
-    ranked = sorted(results, key=lambda s: _score(s, want, raw_words), reverse=True)
-    return [(s, _score(s, want, raw_words)) for s in ranked]
+
+    def score(song):
+        sc = _score(song, want, raw_words)
+        if meta and meta.get("duration") and song.get("duration"):
+            gap = abs(meta["duration"] - song["duration"])
+            sc += 3 if gap <= 5 else (1 if gap <= 15 else -2)        # same length = same recording
+        if meta and _has(_words(meta["album"])[0] if _words(meta["album"]) else "", _words(song["album"])):
+            sc += 1.5
+        return sc
+    ranked = sorted(results, key=score, reverse=True)
+    return [(s, score(s)) for s in ranked], want
 
 
-def lookup(text, ydl_options, yt_dlp):
+def lookup(text, ydl_options, yt_dlp, meta=None):
     """Best JioSaavn match as a yt-dlp info dict, or None when nothing matches well enough."""
-    found = search(text)
+    found, want = search(text, meta=meta)
     if not found:
         print(f"[jiosaavn] nothing found for: {text[:60]}")
         return None
     best, score = found[0]
-    want = [w for w in _words(clean(text)) if w not in VERSIONS] or _words(clean(text))
     if score < max(2.0, len(want) * 1.2):            # not a real match: don't play a random song
         print(f"[jiosaavn] no close match for '{text[:50]}' (best: {best['title']} · {score:.1f})")
         return None
@@ -157,6 +194,11 @@ def self_test(ydl_options, yt_dlp):
     def run():
         try:
             info = lookup("Kannaana Kanne Viswasam", ydl_options, yt_dlp)
+            for probe in ("aeroplane", "makayala"):          # quick check that common searches return songs
+                try:
+                    print(f"[jiosaavn] self-test search '{probe}': {len(_search_api(probe))} songs")
+                except Exception as exc:
+                    print(f"[jiosaavn] self-test search '{probe}' failed: {exc!r}")
             if not info:
                 status.update(ok=False, note="search or song page failed")
             else:

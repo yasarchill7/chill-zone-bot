@@ -91,6 +91,14 @@ def start_youtube_check(test):
     threading.Thread(target=loop, daemon=True).start()
 
 
+def _finder():
+    try:
+        import songmeta
+        return songmeta.source() + ("  ·  add Spotify keys for best Tamil matches" if songmeta.source() != "Spotify" else "")
+    except Exception:
+        return "not loaded"
+
+
 def youtube_blocked():
     """Kept for older callers: same as a failed lookup."""
     youtube_failed()
@@ -252,6 +260,7 @@ async def _status(message):
             ("cz_clip", "📎", "Cookies", age),
             ("cz_warn", "⚠️", "Last block", _ago(state["blocked_at"])),
             ("cz_headset", "🎧", "JioSaavn backup", _jio()),
+            ("cz_info", "🔎", "Song finder", _finder()),
             ("cz_gauge", "📡", "Gateway", f"`{round(_bot.latency * 1000)} ms`"),
             ("cz_server", "🏠", "Servers", f"{len(_bot.guilds)}  ·  playing in {vcs} VC"),
             ("cz_timer", "⏱️", "Uptime", f"{up // 3600}h {up % 3600 // 60}m")]

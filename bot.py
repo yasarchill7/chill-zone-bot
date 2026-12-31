@@ -1213,15 +1213,24 @@ def soundcloud_lookup(text):
         text = youtube_title(text) or ""
     if not text or text.startswith("http"):
         return None
+    # 0) what song is this really? (Spotify / Apple Music catalogue: exact title, singers, film, length)
+    meta = None
+    try:
+        import songmeta
+        meta = songmeta.find(text)
+    except Exception as exc:
+        print(f"[fallback] song name lookup error: {type(exc).__name__}: {exc}")
     # 1) JioSaavn: original songs (Tamil and other Indian languages), no cookies needed
     try:
         import jiosaavn
-        found = jiosaavn.lookup(text, YDL_OPTIONS, yt_dlp)
+        found = jiosaavn.lookup(text, YDL_OPTIONS, yt_dlp, meta=meta)
         if found and _usable(found):
             return found
     except Exception as exc:
         print(f"[fallback] JioSaavn error: {type(exc).__name__}: {exc}")
-    # 2) SoundCloud, only when JioSaavn has nothing close
+    # 2) SoundCloud, only when JioSaavn has nothing close - searched with the real name
+    if meta:
+        text = f"{meta['title']} {meta['artist'].split(',')[0]}"
     print(f"[fallback] YouTube failed, trying SoundCloud: {text[:60]}")
     opts = {k: v for k, v in YDL_OPTIONS.items() if k not in ("default_search", "cookiefile")}
     opts["noplaylist"] = True
