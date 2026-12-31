@@ -788,13 +788,26 @@ class SetupPanel(discord.ui.LayoutView):
         await inter.response.defer()
         guild = inter.guild
         try:
-            category = await guild.create_category("🎙️ Temp Voice", reason=f"Temp Voice setup by {inter.user}")
-            hub = await guild.create_voice_channel("➕ Join to Create", category=category,
-                                                   reason=f"Temp Voice setup by {inter.user}")
-            iface = await guild.create_text_channel(
-                "🎛️・vc-interface", category=category, reason=f"Temp Voice setup by {inter.user}",
-                overwrites={guild.default_role: discord.PermissionOverwrite(send_messages=False, add_reactions=False),
-                            guild.me: discord.PermissionOverwrite(send_messages=True, view_channel=True)})
+            why = f"Temp Voice setup by {inter.user}"
+            mine = guild.me.guild_permissions          # can only hand myself powers I already have
+            me_all = discord.PermissionOverwrite(**{k: True for k in (
+                "view_channel", "connect", "speak", "move_members", "manage_channels", "send_messages",
+                "embed_links", "read_message_history") if mine.administrator or getattr(mine, k, False)})
+            # everyone sees the category and can join Join to Create
+            category = await guild.create_category("🎙️ Temp Voice", reason=why, overwrites={
+                guild.default_role: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True),
+                guild.me: me_all})
+            hub = await guild.create_voice_channel("➕ Join to Create", category=category, reason=why, overwrites={
+                guild.default_role: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True),
+                guild.me: me_all})
+            # everyone sees the panel and presses its buttons, but nobody can type there
+            iface = await guild.create_text_channel("🎛️・vc-interface", category=category, reason=why, overwrites={
+                guild.default_role: discord.PermissionOverwrite(view_channel=True, read_message_history=True,
+                                                                send_messages=False, add_reactions=False,
+                                                                create_public_threads=False,
+                                                                create_private_threads=False,
+                                                                send_messages_in_threads=False),
+                guild.me: me_all})
         except discord.HTTPException as exc:
             return await fail(inter, f"Couldn't create the channels (I need Manage Channels): {exc}")
         g = gcfg(guild.id)
