@@ -70,7 +70,6 @@ _add("serverstats", ("stats", "server"), "exact")
 _add("mystats", ("stats", "me"), "either")
 _add("vcnow", ("stats", "vcnow"), "exact")
 _add("invites", ("stats", "invites"), "either")
-_add("invite", ("invite",), "exact")
 _add("modstats", ("modstats",), "either")
 # ---- music extras ----
 _add("radio fm", ("radio",), "text")

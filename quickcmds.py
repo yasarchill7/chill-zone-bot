@@ -36,7 +36,7 @@ RULE_FOR = {"timeout": "timeouts", "untimeout": "timeouts", "ban": "bans", "unba
             "unhide": "edit_channels", "slowmode": "edit_channels", "nick": "nicknames", "role": "give_roles",
             "vcmute": "server_mutes", "vcunmute": "server_mutes", "vcdeafen": "server_mutes",
             "vcundeafen": "server_mutes", "vckick": "move_members", "drag": "move_members",
-            "warn": "timeouts", "warnings": None, "clearwarns": "timeouts",
+            "warn": "timeouts", "warnings": None, "invite": None, "clearwarns": "timeouts",
             "vc": "edit_channels", "vclock": "edit_channels", "vcunlock": "edit_channels"}
 ALIASES = {"mute": "vcmute", "unmute": "vcunmute", "df": "vcdeafen", "deaf": "vcdeafen", "deafen": "vcdeafen", "vcdf": "vcdeafen",
            "undf": "vcundeafen", "undeaf": "vcundeafen", "undeafen": "vcundeafen", "vcundf": "vcundeafen",
@@ -415,6 +415,12 @@ async def drag_all(guild, to, reason):
 async def run(word, args, message):
     guild, author, ch = message.guild, message.author, message.channel
     why = lambda extra="": f"{author} (quick command){': ' + extra if extra else ''}"[:500]
+    if word == "invite" and not args:                   # the bot's invite link (was /invite)
+        url = discord.utils.oauth_url(guild.me.id, permissions=discord.Permissions(1376909651030),
+                                      scopes=("bot", "applications.commands"))
+        return card("cz_link", "🔗", "Invite CHILL ZONE BOT",
+                    [f"{ui.icon('cz_spark', '✨')}  [**Add me to your server**]({url})",
+                     "-# Put my role above the roles I should moderate"], author)
     if word == "vc":                                    # "vc lock" / "vc unlock"
         if not args or args[0].lower() not in ("lock", "unlock"):
             return None

@@ -1405,6 +1405,9 @@ servertemplate.setup(bot)
 _sys.modules.pop("quickbridge", None)
 import quickbridge
 quickbridge.setup(bot)
+_sys.modules.pop("maintenance", None)
+import maintenance
+maintenance.setup(bot)
 _sys.modules.pop("vclock", None)
 import vclock
 vclock.setup(bot)
@@ -2253,7 +2256,7 @@ async def on_ready():
     print(build_invite_url())
 
 
-@bot.tree.command(name="invite", description="Get the invite link to add CHILL ZONE BOT to your server")
+# /invite was folded into /help (its "Invite Me" button) to make room for /maintenance (Discord allows 100 commands).
 async def slash_invite(interaction: discord.Interaction):
     embed = discord.Embed(
         title="🛡️ Add CHILL ZONE BOT to your server",
@@ -3195,10 +3198,10 @@ HELP_BY_NAME = {   # command name -> category (wins over the file it comes from)
     "giveaway": "general", "modmail": "moderation", "admin": "staff", "stats": "stats", "rank": "stats", "level": "stats", "game": "games", "fun": "fun", "love": "fun", "act": "fun", "meme": "fun",
     "controversy": "security",
     "botprofile": "profile", "bot": "profile",
-    "ping": "general", "invite": "general", "help": "general", "userinfo": "general",
+    "ping": "general", "help": "general", "userinfo": "general", "maintenance": "security",
     "template": "general", "counters": "general",
 }
-HELP_GENERAL = {"ping", "invite", "help"}
+HELP_GENERAL = {"ping", "help"}
 HELP_PER_PAGE = 3000          # characters per page (Discord allows 4000 in one panel)
 HELP_ITEMS_PER_PAGE = 10      # commands per page
 HELP_MAIN_PANELS = {          # category -> (command, what the big panel does), shown on top, highlighted
@@ -3353,7 +3356,7 @@ HELP_SHORT = {   # one short line per command in /help (anything not here is sho
     "punishment": "What happens to attackers", "backup_server": "Save a server backup now",
     "level setup": "Set up levels & role rewards", "level leaderboard": "Top members by XP", "role temp": "Give a role for a set time",
     "playlist add": "Add a song to a playlist", "playlist list": "Show your playlists",
-    "invite": "Get the bot's invite link", "help": "All commands, by module", "mod staffrole": "Set the staff role",
+    "maintenance": "Owner: lock every channel + neon notice · Off opens all", "help": "All commands, by module", "mod staffrole": "Set the staff role",
     "mod adminrole": "Set the admin role", "ban soft": "Ban + unban to clear messages",
     "play": "Play a song or link", "skip": "Skip the song", "stop": "Stop and clear the queue",
 }
