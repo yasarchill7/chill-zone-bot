@@ -450,7 +450,7 @@ async def act_lock(inter):
 
 
 async def act_unlock(inter):
-    await act_privacy(inter, "connect", None, "Channel Unlocked", "cz_unlock", "🔓", "Everyone can join again.")
+    await act_privacy(inter, "connect", True, "Channel Unlocked", "cz_unlock", "🔓", "Everyone can join again.")
 
 
 async def act_hide(inter):
@@ -459,7 +459,7 @@ async def act_hide(inter):
 
 
 async def act_show(inter):
-    await act_privacy(inter, "view_channel", None, "Channel Visible", "cz_speaker", "👀", "Everyone can see it again.")
+    await act_privacy(inter, "view_channel", True, "Channel Visible", "cz_speaker", "👀", "Everyone can see it again.")
 
 
 async def act_permit(inter):
@@ -923,6 +923,12 @@ def _regular_member(guild):
     return None
 
 
+def _merge(ow, values):
+    ow = discord.PermissionOverwrite.from_pair(*ow.pair())
+    ow.update(**values)
+    return ow
+
+
 async def ensure_visible(guild, tell=False):
     """Make sure normal members can see Join to Create (and the panel channel).
     Community servers with Onboarding only show members their *default channels*, and channels made
@@ -942,6 +948,24 @@ async def ensure_visible(guild, tell=False):
                 where = "its category" if c.category and not c.category.permissions_for(m).view_channel else "the channel"
                 notes.append(f"{c.mention} is hidden for normal members by the permissions of {where} "
                              f"(check @everyone / member roles → View Channel)")
+    everyone = guild.default_role
+    for c in chans:                                   # our own channels must be open to @everyone
+        need = {"view_channel": True} if isinstance(c, discord.TextChannel) else {"view_channel": True, "connect": True}
+        if any(not getattr(c.permissions_for(everyone), k) for k in need):
+            try:
+                await c.set_permissions(everyone, overwrite=_merge(c.overwrites_for(everyone), need),
+                                        reason="Temp Voice: every member must see Join to Create")
+                notes.append(f"opened {c.mention} to @everyone (view{' + connect' if len(need) > 1 else ''})")
+            except discord.HTTPException as exc:
+                notes.append(f"couldn't open {c.mention} to @everyone: {exc.text or exc.status}")
+        if c.category and not c.category.permissions_for(everyone).view_channel:
+            try:
+                await c.category.set_permissions(everyone, overwrite=_merge(c.category.overwrites_for(everyone),
+                                                                           {"view_channel": True}),
+                                                 reason="Temp Voice: every member must see the category")
+                notes.append(f"opened the {c.category.name} category to @everyone")
+            except discord.HTTPException:
+                pass
     try:
         ob = await guild.onboarding()
         if ob.enabled:
@@ -951,8 +975,17 @@ async def ensure_visible(guild, tell=False):
                 perms = guild.me.guild_permissions
                 if perms.manage_guild and perms.manage_roles:
                     # Discord replaces the whole Onboarding setup, so send the existing questions back unchanged
+                    # old default channels that became private make Discord refuse the whole list: leave those out
+                    keep = []
+                    for d in ob.default_channels:
+                        ch = guild.get_channel(getattr(d, "id", 0))
+                        if ch is not None and ch.permissions_for(everyone).view_channel:
+                            keep.append(ch)
+                    dropped = len(ob.default_channels) - len(keep)
+                    if dropped:
+                        notes.append(f"left out {dropped} old default channel(s) that @everyone can't see any more")
                     await guild.edit_onboarding(prompts=list(ob.prompts), enabled=ob.enabled, mode=ob.mode,
-                                                default_channels=list(ob.default_channels) + missing,
+                                                default_channels=keep + missing,
                                                 reason="Temp Voice: show Join to Create to every member")
                     notes.append("added " + ", ".join(c.mention for c in missing) +
                                  " to Onboarding default channels, so every member sees them now")
